@@ -2,6 +2,8 @@
 
 from inferbench.adapters.base import BackendAdapter
 from inferbench.adapters.vllm import VllmAdapter
+from inferbench.harness.runner import SweepConfig, SweepResult, run_sweep
+from inferbench.harness.sse import stream_completion
 from inferbench.storage.run_store import (
     SCHEMA_VERSION,
     HardwareInfo,
@@ -37,10 +39,14 @@ __all__ = [
     "SCHEMA_VERSION",
     "ServerMetadata",
     "ServerMetricsSnapshot",
+    "SweepConfig",
+    "SweepResult",
     "TelemetryRecord",
     "VllmAdapter",
     "WorkloadConfig",
     "collect_git_commit",
     "collect_hardware_info",
     "generate_workload",
+    "run_sweep",
+    "stream_completion",
 ]

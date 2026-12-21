@@ -1,15 +1,16 @@
 # Current state
 
 - **Scoping level:** `guided`
-- **Active issue:** [#5 — Deterministic prompt workload generator and raw run-artifact store](https://github.com/jephoton/inferbench/issues/5) (M1)
+- **Active issue:** [#6 — Async SSE load harness and concurrency sweep runner](https://github.com/jephoton/inferbench/issues/6) (M1, `learning`)
 - **Project board:** [InferBench](https://github.com/users/jephoton/projects/1)
 - **Active decision records:**
   - [ADR 0001 — Starter model and precision](decisions/0001-starter-model.md) (Accepted)
   - [ADR 0002 — Swappable BackendAdapter contract and telemetry boundary](decisions/0002-backend-adapter.md) (Accepted)
+  - [ADR 0003 — Closed-loop load-generation model, warmup, and SSE timing rules](decisions/0003-load-harness-model.md) (Accepted)
 
 ## Environment baseline (verified)
 
-- **Primary dev host:** HP ZBook Fury 16 G10 (Intel Core i9-13950HX, 128 GB RAM; 62 GiB allocated to WSL2)
+- **Primary dev host:** WSL2 Ubuntu 26.04.1 LTS dev environment (62 GiB RAM allocated to WSL2)
 - **GPU:** NVIDIA RTX 5000 Ada Generation Laptop GPU, 16,376 MiB VRAM, compute capability 8.9, driver 596.71 (CUDA 13.2)
 - **WSL2:** Ubuntu 26.04.1 LTS (WSL 2), GPU passthrough verified (`nvidia-smi` inside WSL2 reports the RTX 5000 Ada)
 - **Verified WSL2 serving toolchain:**
@@ -72,8 +73,9 @@ curl -sf http://127.0.0.1:8000/metrics | grep -E "^vllm:(kv_cache_usage_perc|num
 - Repository renamed to `jephoton/inferbench`; Python package is `inferbench`.
 - Planned direction for future milestones (M1–M3): M1 core load harness & raw run artifacts, M2 rebuildable reporter + second backend (`llama.cpp`) + Option C SLO knee finder/bottleneck classifier, M3 Option A static interactive explorer (Syntax Hacks Live Link) + Nebius runbook.
 - **M1 in progress ([Milestone #2](https://github.com/jephoton/inferbench/milestone/2)):**
-  - `#5` implemented locally: deterministic seeded workload generator (`src/inferbench/workload.py`) with unique leading prefixes and append-only `RunStore` (`src/inferbench/storage/run_store.py`, `schema_version=1`).
-- **Next step:** Review and merge `#5`, then start [#6](https://github.com/jephoton/inferbench/issues/6) (`learning`: ADR 0003 load-harness model + async SSE sweep runner).
+  - `#5` ([PR #8](https://github.com/jephoton/inferbench/pull/8)): deterministic seeded workload generator (`src/inferbench/workload.py`) and append-only `RunStore` (`src/inferbench/storage/run_store.py`, `schema_version=1`).
+  - `#6` in progress (`learning`): ADR 0003 accepted; implementing SSE stream parser and closed-loop concurrency sweep runner (`src/inferbench/harness/`).
+- **Next step:** Review and merge `#6`, then start [#7](https://github.com/jephoton/inferbench/issues/7) (`TelemetryLoop`, `inferbench run` CLI, and live WSL2 vLLM smoke sweep).
 
 ## Known risks and open questions
 
