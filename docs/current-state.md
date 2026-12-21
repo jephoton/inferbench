@@ -1,7 +1,7 @@
 # Current state
 
 - **Scoping level:** `guided`
-- **Active issue:** None yet (M0 complete; M1 milestone and issues proposed)
+- **Active issue:** [#5 — Deterministic prompt workload generator and raw run-artifact store](https://github.com/jephoton/inferbench/issues/5) (M1)
 - **Project board:** [InferBench](https://github.com/users/jephoton/projects/1)
 - **Active decision records:**
   - [ADR 0001 — Starter model and precision](decisions/0001-starter-model.md) (Accepted)
@@ -71,7 +71,9 @@ curl -sf http://127.0.0.1:8000/metrics | grep -E "^vllm:(kv_cache_usage_perc|num
   - `#2` ([PR #4](https://github.com/jephoton/inferbench/pull/4)): accepted ADR 0001 and ADR 0002, scaffolded `inferbench`, implemented `BackendAdapter` protocol, `VllmAdapter`, and optional `GpuSampler` (`14` unit tests + `ruff` passing).
 - Repository renamed to `jephoton/inferbench`; Python package is `inferbench`.
 - Planned direction for future milestones (M1–M3): M1 core load harness & raw run artifacts, M2 rebuildable reporter + second backend (`llama.cpp`) + Option C SLO knee finder/bottleneck classifier, M3 Option A static interactive explorer (Syntax Hacks Live Link) + Nebius runbook.
-- **Next step:** Approve and create M1 milestone and issues on GitHub, then start the first M1 issue.
+- **M1 in progress ([Milestone #2](https://github.com/jephoton/inferbench/milestone/2)):**
+  - `#5` implemented locally: deterministic seeded workload generator (`src/inferbench/workload.py`) with unique leading prefixes and append-only `RunStore` (`src/inferbench/storage/run_store.py`, `schema_version=1`).
+- **Next step:** Review and merge `#5`, then start [#6](https://github.com/jephoton/inferbench/issues/6) (`learning`: ADR 0003 load-harness model + async SSE sweep runner).
 
 ## Known risks and open questions
 
