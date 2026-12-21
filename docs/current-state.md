@@ -1,9 +1,11 @@
 # Current state
 
 - **Scoping level:** `guided`
-- **Active issue:** [#1 — Spike: verify vLLM serving, SSE streaming, and /metrics in WSL2 on RTX 5000 Ada](https://github.com/jephoton/syntaxhacks/issues/1) (M0)
-- **Project board:** [Syntax Hacks](https://github.com/users/jephoton/projects/1)
-- **Active decision records:** None yet (see [docs/decisions/](decisions/README.md); planned in [#2](https://github.com/jephoton/syntaxhacks/issues/2))
+- **Active issue:** None yet (M0 complete; M1 milestone and issues proposed)
+- **Project board:** [InferBench](https://github.com/users/jephoton/projects/1)
+- **Active decision records:**
+  - [ADR 0001 — Starter model and precision](decisions/0001-starter-model.md) (Accepted)
+  - [ADR 0002 — Swappable BackendAdapter contract and telemetry boundary](decisions/0002-backend-adapter.md) (Accepted)
 
 ## Environment baseline (verified)
 
@@ -25,6 +27,16 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 uv venv --python 3.12 "$HOME/.venvs/syntaxhacks-vllm"
 uv pip install --python "$HOME/.venvs/syntaxhacks-vllm/bin/python" vllm
+```
+
+### Dev and test environment (lightweight, separate from vLLM)
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+uv venv --python 3.12 "$HOME/.venvs/inferbench-dev"
+uv pip install --python "$HOME/.venvs/inferbench-dev/bin/python" -e ".[dev]"
+"$HOME/.venvs/inferbench-dev/bin/pytest" -v
+"$HOME/.venvs/inferbench-dev/bin/ruff" check src tests
 ```
 
 ### Pre-cache model weights (faster unauthenticated download on WSL2)
@@ -54,17 +66,16 @@ curl -sf http://127.0.0.1:8000/metrics | grep -E "^vllm:(kv_cache_usage_perc|num
 
 ## Current state and next step
 
-- `#1` spike measurements completed for two candidate models on RTX 5000 Ada 16 GB (`--max-model-len 4096 --gpu-memory-utilization 0.85`):
-  - **`Qwen/Qwen2.5-3B-Instruct` (BF16):** cached cold startup `66.31 s` (`34.99 s` init); `5.78 GiB` weights (`6.09 GiB` consumed), `0.53 GiB` peak activations, `0.50 GiB` CUDA graphs, `6.47 GiB` KV cache (`2,944` blocks = `188,416` tokens = `46.0x` max concurrency at 4,096 tokens/req); `nvidia-smi` flat at `13,680–13,682 MiB`. 4-request burst (`max_tokens=128`, `ignore_eos=true`): `2.142 s` (~`239 tok/s` aggregate), TTFT `34.6–49.9 ms`, `p50` ITL `16.06–16.09 ms`, `p95` ITL `35.4–36.0 ms`, peak KV usage `0.41%`.
-  - **`RedHatAI/Qwen2.5-7B-Instruct-FP8-dynamic` (W8A8 dynamic FP8, `CutlassFP8ScaledMMLinearKernel` verified without `nvcc`):** cached cold startup `71.33 s` (`40.31 s` init); `8.17 GiB` weights (`8.60 GiB` consumed), `0.99 GiB` peak activations, `0.47 GiB` CUDA graphs, `3.50 GiB` KV cache (`1,024` blocks = `65,536` tokens = `16.0x` max concurrency at 4,096 tokens/req); `nvidia-smi` flat at `13,186 MiB`. 4-request burst (`max_tokens=128`, `ignore_eos=true`): `2.808 s` (~`182 tok/s` aggregate), TTFT `46.7–69.2 ms`, `p50` ITL `21.11–21.16 ms`, `p95` ITL `47.2–47.5 ms`, peak KV usage `1.17%`.
-  - Both models released VRAM cleanly back to `0 MiB` on server stop, and both confirm that `nvidia-smi` stays flat after KV pre-allocation so real memory pressure must be tracked via `vllm:kv_cache_usage_perc`.
-  - SSE `/v1/completions` delivers 1 token per SSE chunk, followed by one usage-only chunk (`choices: []`) when `stream_options.include_usage=true`, then `[DONE]`.
-- Planned stretch direction for future milestones (M2/M3, not yet created as GitHub milestones): static interactive benchmark explorer + SLO calculator (for Syntax Hacks Live Link) and automated SLO knee finder + bottleneck classifier.
-- **Next step:** Complete `#1` review/PR, then begin [#2](https://github.com/jephoton/syntaxhacks/issues/2) (`learning`) to lock ADR 0001 (starter model) and ADR 0002 (`BackendAdapter` contract).
+- **M0 complete:**
+  - `#1` ([PR #3](https://github.com/jephoton/inferbench/pull/3)): verified `vllm 0.35.0` in WSL2 on RTX 5000 Ada for both `Qwen/Qwen2.5-3B-Instruct` (BF16) and `RedHatAI/Qwen2.5-7B-Instruct-FP8-dynamic` (FP8).
+  - `#2` ([PR #4](https://github.com/jephoton/inferbench/pull/4)): accepted ADR 0001 and ADR 0002, scaffolded `inferbench`, implemented `BackendAdapter` protocol, `VllmAdapter`, and optional `GpuSampler` (`14` unit tests + `ruff` passing).
+- Repository renamed to `jephoton/inferbench`; Python package is `inferbench`.
+- Planned direction for future milestones (M1–M3): M1 core load harness & raw run artifacts, M2 rebuildable reporter + second backend (`llama.cpp`) + Option C SLO knee finder/bottleneck classifier, M3 Option A static interactive explorer (Syntax Hacks Live Link) + Nebius runbook.
+- **Next step:** Approve and create M1 milestone and issues on GitHub, then start the first M1 issue.
 
 ## Known risks and open questions
 
-- **Prefix caching is enabled by default** in vLLM V1 (`enable_prefix_caching=True`); identical prompts across concurrency steps will hit prefix cache unless prompts are varied or `--no-enable-prefix-caching` is set explicitly.
+- **Prefix caching is enabled by default** in vLLM V1 (`enable_prefix_caching=True`); ADR 0002 mitigates this for baseline sweeps via unique deterministic prompt prefixes and `vllm:prefix_cache_hits_total` verification.
 - **FlashInfer kernels disabled** in WSL2 without `nvcc` / CUDA toolkit (falls back cleanly to FlashAttention 2 + native PyTorch sampling; Ada FP8 GEMMs still use `CutlassFP8ScaledMMLinearKernel`).
 - **WSL2 pinned host memory warning:** UVA buffers fall back to pageable host memory with explicit H2D copies (fine for local dev; keep in mind when comparing local WSL2 latency to native Linux on Nebius GPUs).
 - **SSE usage chunk handling:** final `include_usage` chunk has empty `choices`; the M1 SSE parser must ignore it for token counting and ITL deltas.

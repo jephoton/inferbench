@@ -11,4 +11,7 @@ Never edit an accepted record. If a decision changes, add a new record that supe
 
 ## Index
 
-No decision records yet.
+| ADR | Title | Status | Issue |
+|---|---|---|---|
+| [0001](0001-starter-model.md) | Starter model and precision for local concurrency benchmarks | Accepted | [#2](https://github.com/jephoton/inferbench/issues/2) |
+| [0002](0002-backend-adapter.md) | Swappable BackendAdapter contract and telemetry boundary | Accepted | [#2](https://github.com/jephoton/inferbench/issues/2) |
