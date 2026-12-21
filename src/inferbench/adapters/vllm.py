@@ -80,15 +80,18 @@ class VllmAdapter:
     def base_url(self) -> str:
         return self._base_url
 
+    def _url(self, path: str) -> str:
+        return f"{self._base_url}{path}"
+
     async def health_check(self, client: httpx.AsyncClient) -> bool:
         try:
-            response = await client.get("/health")
+            response = await client.get(self._url("/health"))
         except httpx.HTTPError:
             return False
         return response.status_code == 200
 
     async def server_metadata(self, client: httpx.AsyncClient) -> ServerMetadata:
-        response = await client.get("/v1/models")
+        response = await client.get(self._url("/v1/models"))
         response.raise_for_status()
         body = response.json()
         models = body.get("data") or []
@@ -116,13 +119,19 @@ class VllmAdapter:
         }
         if spec.seed is not None:
             payload["seed"] = spec.seed
-        return PreparedRequest(method="POST", path="/v1/completions", payload=payload)
+        path = "/v1/completions"
+        return PreparedRequest(
+            method="POST",
+            path=path,
+            url=self._url(path),
+            payload=payload,
+        )
 
     async def scrape_metrics(
         self, client: httpx.AsyncClient
     ) -> ServerMetricsSnapshot | None:
         try:
-            response = await client.get("/metrics")
+            response = await client.get(self._url("/metrics"))
         except httpx.HTTPError:
             return None
         if response.status_code != 200:

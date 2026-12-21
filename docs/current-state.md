@@ -1,7 +1,7 @@
 # Current state
 
 - **Scoping level:** `guided`
-- **Active issue:** [#2 — Choose starter model and swappable BackendAdapter contract](https://github.com/jephoton/inferbench/issues/2) (M0)
+- **Active issue:** None yet (M0 complete; M1 milestone and issues proposed)
 - **Project board:** [InferBench](https://github.com/users/jephoton/projects/1)
 - **Active decision records:**
   - [ADR 0001 — Starter model and precision](decisions/0001-starter-model.md) (Accepted)
@@ -66,11 +66,12 @@ curl -sf http://127.0.0.1:8000/metrics | grep -E "^vllm:(kv_cache_usage_perc|num
 
 ## Current state and next step
 
-- `#1` merged and closed ([PR #3](https://github.com/jephoton/inferbench/pull/3)): verified `vllm 0.35.0` in WSL2 on RTX 5000 Ada for both `Qwen/Qwen2.5-3B-Instruct` (BF16) and `RedHatAI/Qwen2.5-7B-Instruct-FP8-dynamic` (FP8).
+- **M0 complete:**
+  - `#1` ([PR #3](https://github.com/jephoton/inferbench/pull/3)): verified `vllm 0.35.0` in WSL2 on RTX 5000 Ada for both `Qwen/Qwen2.5-3B-Instruct` (BF16) and `RedHatAI/Qwen2.5-7B-Instruct-FP8-dynamic` (FP8).
+  - `#2` ([PR #4](https://github.com/jephoton/inferbench/pull/4)): accepted ADR 0001 and ADR 0002, scaffolded `inferbench`, implemented `BackendAdapter` protocol, `VllmAdapter`, and optional `GpuSampler` (`14` unit tests + `ruff` passing).
 - Repository renamed to `jephoton/inferbench`; Python package is `inferbench`.
-- `#2` in progress: ADR 0001 and ADR 0002 accepted; implementing `BackendAdapter` protocol, `VllmAdapter`, and optional `GpuSampler` with unit tests.
-- Planned direction for future milestones (M1–M3, not yet created as GitHub milestones): M1 core load harness & raw run artifacts, M2 rebuildable reporter + second backend (`llama.cpp`) + Option C SLO knee finder/bottleneck classifier, M3 Option A static interactive explorer (Syntax Hacks Live Link) + Nebius runbook.
-- **Next step:** Finish `#2` review and merge to complete M0, then create M1 milestone and issues.
+- Planned direction for future milestones (M1–M3): M1 core load harness & raw run artifacts, M2 rebuildable reporter + second backend (`llama.cpp`) + Option C SLO knee finder/bottleneck classifier, M3 Option A static interactive explorer (Syntax Hacks Live Link) + Nebius runbook.
+- **Next step:** Approve and create M1 milestone and issues on GitHub, then start the first M1 issue.
 
 ## Known risks and open questions
 

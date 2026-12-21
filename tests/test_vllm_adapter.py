@@ -164,3 +164,38 @@ async def test_scrape_metrics_degrades_gracefully_when_unavailable() -> None:
 
     async with make_client(fail_handler) as client:
         assert await adapter.scrape_metrics(client) is None
+
+
+async def test_vllm_adapter_works_with_client_without_base_url() -> None:
+    adapter = VllmAdapter(base_url="http://127.0.0.1:8000")
+    metrics_text = (FIXTURES / "vllm_metrics_sample.txt").read_text(encoding="utf-8")
+    seen_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_urls.append(str(request.url))
+        if request.url.path == "/health":
+            return httpx.Response(200)
+        if request.url.path == "/v1/models":
+            return httpx.Response(200, json=MODELS_RESPONSE_FIXTURE)
+        if request.url.path == "/metrics":
+            return httpx.Response(200, text=metrics_text)
+        return httpx.Response(404)
+
+    # Deliberately omit base_url on AsyncClient to verify adapter builds full URLs.
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        assert await adapter.health_check(client) is True
+        meta = await adapter.server_metadata(client)
+        assert meta.model_id == "Qwen/Qwen2.5-3B-Instruct"
+        snap = await adapter.scrape_metrics(client)
+        assert snap is not None
+        assert snap.num_requests_running == 4.0
+
+    prepared = adapter.build_request(
+        InferenceRequestSpec(model="Qwen/Qwen2.5-3B-Instruct", prompt="hi", max_tokens=8)
+    )
+    assert prepared.url == "http://127.0.0.1:8000/v1/completions"
+    assert seen_urls == [
+        "http://127.0.0.1:8000/health",
+        "http://127.0.0.1:8000/v1/models",
+        "http://127.0.0.1:8000/metrics",
+    ]

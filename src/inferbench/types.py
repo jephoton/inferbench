@@ -24,6 +24,7 @@ class PreparedRequest:
 
     method: str
     path: str
+    url: str
     payload: dict[str, Any]
 
 
