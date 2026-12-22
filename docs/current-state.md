@@ -1,7 +1,7 @@
 # Current state
 
 - **Scoping level:** `guided`
-- **Active issue:** [#6 — Async SSE load harness and concurrency sweep runner](https://github.com/jephoton/inferbench/issues/6) (M1, `learning`)
+- **Active issue:** [#7 — Background telemetry loop, inferbench run CLI, and live WSL2 vLLM smoke sweep](https://github.com/jephoton/inferbench/issues/7) (M1)
 - **Project board:** [InferBench](https://github.com/users/jephoton/projects/1)
 - **Active decision records:**
   - [ADR 0001 — Starter model and precision](decisions/0001-starter-model.md) (Accepted)
@@ -65,6 +65,19 @@ curl -sf http://127.0.0.1:8000/health && echo "OK"
 curl -sf http://127.0.0.1:8000/metrics | grep -E "^vllm:(kv_cache_usage_perc|num_requests_running|num_requests_waiting|num_preemptions_total)"
 ```
 
+### Run a concurrency sweep via `inferbench run` (verified against live WSL2 vLLM)
+
+```bash
+"$HOME/.venvs/inferbench-dev/bin/inferbench" run \
+  --concurrency 1,2,4 \
+  --num-requests 8 \
+  --prompt-words 64 \
+  --max-tokens 64 \
+  --warmup 2 \
+  --telemetry-interval 0.25 \
+  --output-dir "$HOME/inferbench-runs"
+```
+
 ## Current state and next step
 
 - **M0 complete:**
@@ -74,10 +87,13 @@ curl -sf http://127.0.0.1:8000/metrics | grep -E "^vllm:(kv_cache_usage_perc|num
 - Planned direction for future milestones (M1–M3): M1 core load harness & raw run artifacts, M2 rebuildable reporter + second backend (`llama.cpp`) + Option C SLO knee finder/bottleneck classifier, M3 Option A static interactive explorer (Syntax Hacks Live Link) + Nebius runbook.
 - **M1 in progress ([Milestone #2](https://github.com/jephoton/inferbench/milestone/2)):**
   - `#5` ([PR #8](https://github.com/jephoton/inferbench/pull/8)): deterministic seeded workload generator (`src/inferbench/workload.py`) and append-only `RunStore` (`src/inferbench/storage/run_store.py`, `schema_version=1`).
-  - `#6` in progress (`learning`): ADR 0003 accepted; implementing SSE stream parser and closed-loop concurrency sweep runner (`src/inferbench/harness/`).
-- **Next step:** Review and merge `#6`, then start [#7](https://github.com/jephoton/inferbench/issues/7) (`TelemetryLoop`, `inferbench run` CLI, and live WSL2 vLLM smoke sweep).
+  - `#6` ([PR #9](https://github.com/jephoton/inferbench/pull/9)): ADR 0003 accepted; SSE stream parser and closed-loop concurrency sweep runner (`src/inferbench/harness/`).
+  - `#7` implemented and live-verified against WSL2 `vllm 0.35.0` (`Qwen/Qwen2.5-3B-Instruct`, BF16, `C = 1, 2, 4`, `num_requests = 8`, `prompt_words = 64`, `max_tokens = 64`): `26/26` requests (`2` warmup + `24` measured) succeeded with `0` errors, `0.0` prefix-cache hits delta across all steps, `0` batched SSE chunks, `267` telemetry samples, flat `13,736 MiB` VRAM (`0 MiB` after stop), and exact linear peak KV-cache scaling (`0.10%` -> `0.20%` -> `0.40%`).
+- **Next step:** Complete M1 end-of-milestone sprint review and merge `#7` to close M1, then propose Milestone M2 and its issues.
 
 ## Known risks and open questions
+
+- **Laptop GPU power/clock ramp-up (observed in `#7` smoke sweep):** `C = 1` showed `157.7 ms` `p50` ITL (`7.1 tok/s`) before dropping to `40.1–40.8 ms` `p50` ITL at `C = 2` and `C = 4` (`46.1` -> `85.8 tok/s`), consistent with laptop GPU power-cap/P-state ramp-up under low utilization (`40W` laptop power limit observed earlier). Ensure AC power and adequate warmup (or log GPU power/clock state) before recording formal M2/M3 benchmark curves.
 
 - **Prefix caching is enabled by default** in vLLM V1 (`enable_prefix_caching=True`); ADR 0002 mitigates this for baseline sweeps via unique deterministic prompt prefixes and `vllm:prefix_cache_hits_total` verification.
 - **FlashInfer kernels disabled** in WSL2 without `nvcc` / CUDA toolkit (falls back cleanly to FlashAttention 2 + native PyTorch sampling; Ada FP8 GEMMs still use `CutlassFP8ScaledMMLinearKernel`).
