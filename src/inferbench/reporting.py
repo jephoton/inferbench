@@ -105,6 +105,7 @@ class RunDiff:
     rows: list[ConcurrencyDiff]
     only_in_a: tuple[int, ...]
     only_in_b: tuple[int, ...]
+    warnings: list[str]
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -122,6 +123,7 @@ class RunDiff:
             "rows": [r.to_dict() for r in self.rows],
             "only_in_a": list(self.only_in_a),
             "only_in_b": list(self.only_in_b),
+            "warnings": list(self.warnings),
         }
 
 
@@ -268,12 +270,24 @@ def diff_runs(run_a_dir: Path, run_b_dir: Path) -> RunDiff:
             )
         )
 
+    warnings: list[str] = []
+    wa = rep_a.manifest.workload
+    wb = rep_b.manifest.workload
+    for field in ("prompt_words", "max_tokens", "ignore_eos", "seed"):
+        val_a = getattr(wa, field)
+        val_b = getattr(wb, field)
+        if val_a != val_b:
+            warnings.append(
+                f"Workload mismatch on `{field}`: Run A={val_a!r} vs. Run B={val_b!r}"
+            )
+
     return RunDiff(
         run_a=rep_a.manifest,
         run_b=rep_b.manifest,
         rows=rows,
         only_in_a=only_a,
         only_in_b=only_b,
+        warnings=warnings,
     )
 
 
@@ -316,5 +330,12 @@ def format_diff_markdown(diff: RunDiff) -> str:
             lines.append(f"- Only in A: {', '.join(str(c) for c in diff.only_in_a)}")
         if diff.only_in_b:
             lines.append(f"- Only in B: {', '.join(str(c) for c in diff.only_in_b)}")
+
+    if diff.warnings:
+        lines.append("")
+        lines.append("## Warnings")
+        lines.append("")
+        for w in diff.warnings:
+            lines.append(f"- {w}")
 
     return "\n".join(lines) + "\n"

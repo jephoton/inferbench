@@ -30,6 +30,10 @@ def _seed_run(
     backend: str = "vllm",
     model: str = "Qwen/Qwen2.5-3B-Instruct",
     concurrencies: tuple[int, ...] = (1, 2),
+    prompt_words: int = 64,
+    max_tokens: int = 4,
+    seed: int = 42,
+    ignore_eos: bool = True,
     ttft_scale: float = 1.0,
     itl_scale: float = 1.0,
     prefix_hits_end: float = 0.0,
@@ -59,10 +63,11 @@ def _seed_run(
             ),
             workload=WorkloadConfig(
                 model=model,
-                seed=42,
+                seed=seed,
                 num_requests=4,
-                prompt_words=64,
-                max_tokens=4,
+                prompt_words=prompt_words,
+                max_tokens=max_tokens,
+                ignore_eos=ignore_eos,
             ),
             concurrency_levels=concurrencies,
             warmup_requests=1,
@@ -245,3 +250,21 @@ def test_cli_report_and_diff_subcommands(
     diff_json = json.loads(capsys.readouterr().out)
     assert diff_json["run_a"]["run_id"] == "cli-a"
     assert diff_json["run_b"]["run_id"] == "cli-b"
+
+
+def test_diff_runs_warns_on_workload_mismatch(tmp_path: Path) -> None:
+    run_a = _seed_run(tmp_path, run_id="wm-a", prompt_words=64, max_tokens=64, ignore_eos=True)
+    run_b = _seed_run(tmp_path, run_id="wm-b", prompt_words=256, max_tokens=128, ignore_eos=False)
+
+    diff = diff_runs(run_a, run_b)
+    joined = "\n".join(diff.warnings)
+    assert "prompt_words" in joined
+    assert "max_tokens" in joined
+    assert "ignore_eos" in joined
+
+    md = format_diff_markdown(diff)
+    assert "Warnings" in md
+    assert "prompt_words" in md
+
+    run_c = _seed_run(tmp_path, run_id="wm-c", prompt_words=64, max_tokens=64, ignore_eos=True)
+    assert diff_runs(run_a, run_c).warnings == []
