@@ -7,6 +7,7 @@ import asyncio
 import json
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -15,7 +16,12 @@ import httpx
 from inferbench.adapters.base import BackendAdapter
 from inferbench.adapters.llama_cpp import LlamaCppAdapter
 from inferbench.adapters.vllm import VllmAdapter
-from inferbench.harness.runner import SweepConfig, run_sweep
+from inferbench.harness.runner import (
+    SweepConfig,
+    run_concurrency_step,
+    run_sweep,
+    run_warmup,
+)
 from inferbench.metrics import ConcurrencySummary, summarize_run
 from inferbench.reporting import (
     build_report,
@@ -23,6 +29,14 @@ from inferbench.reporting import (
     format_diff_markdown,
     format_report_markdown,
     write_summary_json,
+)
+from inferbench.slo import (
+    SloSearchConfig,
+    SloSearchResult,
+    SloTargets,
+    format_slo_markdown,
+    search_slo_knee,
+    write_slo_result_json,
 )
 from inferbench.storage.run_store import (
     SCHEMA_VERSION,
@@ -109,6 +123,36 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     diff_p.add_argument("run_a", type=Path, help="Baseline run directory (A)")
     diff_p.add_argument("run_b", type=Path, help="Comparison run directory (B)")
     diff_p.add_argument("--json", dest="as_json", action="store_true", help="Output JSON diff")
+
+    slo_p = sub.add_parser(
+        "find-slo",
+        help="Search max concurrency C* under latency/error SLOs and diagnose bottleneck",
+    )
+    slo_p.add_argument("--backend", choices=["vllm", "llama-cpp"], default="vllm")
+    slo_p.add_argument("--base-url", default="http://127.0.0.1:8000")
+    slo_p.add_argument(
+        "--model",
+        default=None,
+        help="Model ID (auto-discovered from /v1/models when omitted)",
+    )
+    slo_p.add_argument("--slo-ttft-p95", type=float, default=500.0)
+    slo_p.add_argument("--slo-itl-p95", type=float, default=50.0)
+    slo_p.add_argument("--slo-max-error-rate", type=float, default=0.0)
+    slo_p.add_argument("--decode-metric", choices=["itl", "tpot"], default="itl")
+    slo_p.add_argument("--max-concurrency", type=int, default=32)
+    slo_p.add_argument("--min-requests", type=int, default=8)
+    slo_p.add_argument("--waves", type=int, default=2)
+    slo_p.add_argument("--confirm-retries", type=int, default=0)
+    slo_p.add_argument("--kv-threshold", type=float, default=0.85)
+    slo_p.add_argument("--prompt-words", type=int, default=64)
+    slo_p.add_argument("--max-tokens", type=int, default=64)
+    slo_p.add_argument("--seed", type=int, default=42)
+    slo_p.add_argument("--warmup", type=int, default=2)
+    slo_p.add_argument("--timeout", type=float, default=120.0)
+    slo_p.add_argument("--telemetry-interval", type=float, default=0.25)
+    slo_p.add_argument("--output-dir", type=Path, default=Path("runs"))
+    slo_p.add_argument("--no-gpu-sampler", action="store_true")
+    slo_p.add_argument("--no-ignore-eos", action="store_true")
 
     return parser.parse_args(argv)
 
@@ -255,6 +299,135 @@ async def execute_run(
     return store, summaries
 
 
+async def execute_find_slo(
+    args: argparse.Namespace,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    gpu_sampler: GpuSampler | None = None,
+) -> tuple[RunStore, SloSearchResult]:
+    """Run automated SLO knee search, persist RunStore + summary.json + slo_result.json."""
+    adapter = _build_adapter(args.backend, args.base_url)
+    sampler: GpuSampler = (
+        gpu_sampler
+        if gpu_sampler is not None
+        else (NullGpuSampler() if args.no_gpu_sampler else NvidiaSmiGpuSampler())
+    )
+
+    targets = SloTargets(
+        ttft_p95_ms=args.slo_ttft_p95,
+        itl_p95_ms=args.slo_itl_p95,
+        max_error_rate=args.slo_max_error_rate,
+        decode_metric=args.decode_metric,
+    )
+    search_cfg = SloSearchConfig(
+        targets=targets,
+        max_concurrency=args.max_concurrency,
+        min_requests=args.min_requests,
+        waves=args.waves,
+        confirm_retries=args.confirm_retries,
+        kv_saturation_threshold=args.kv_threshold,
+    )
+
+    client_kwargs: dict[str, object] = {
+        "limits": build_http_limits((args.max_concurrency,))
+    }
+    if transport is not None:
+        client_kwargs["transport"] = transport
+
+    async with httpx.AsyncClient(**client_kwargs) as client:  # type: ignore[arg-type]
+        if not await adapter.health_check(client):
+            raise RuntimeError(f"Serving backend at {adapter.base_url} is not healthy")
+
+        server_meta = await adapter.server_metadata(client)
+        model_id = args.model or server_meta.model_id
+
+        base_workload = WorkloadConfig(
+            model=model_id,
+            seed=args.seed,
+            num_requests=args.min_requests,
+            prompt_words=args.prompt_words,
+            max_tokens=args.max_tokens,
+            ignore_eos=not args.no_ignore_eos,
+        )
+
+        store = RunStore.create(args.output_dir)
+        manifest = RunManifest(
+            schema_version=SCHEMA_VERSION,
+            run_id=store.run_id,
+            created_at_utc=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            git_commit=collect_git_commit(),
+            hardware=collect_hardware_info(),
+            server=server_meta,
+            workload=base_workload,
+            concurrency_levels=(),
+            warmup_requests=args.warmup,
+        )
+        store.write_manifest(manifest)
+
+        await run_warmup(
+            client=client,
+            adapter=adapter,
+            store=store,
+            workload=base_workload,
+            warmup_requests=args.warmup,
+            timeout_s=args.timeout,
+        )
+
+        tel_loop = TelemetryLoop(
+            client=client,
+            adapter=adapter,
+            gpu_sampler=sampler,
+            store=store,
+            interval_s=args.telemetry_interval,
+        )
+
+        async def on_start(c: int) -> None:
+            await tel_loop.start(concurrency=c)
+
+        async def on_end(_: int) -> None:
+            await tel_loop.stop()
+
+        async def probe_fn(
+            concurrency: int, num_requests: int, probe_idx: int
+        ) -> ConcurrencySummary:
+            step_workload = replace(base_workload, num_requests=num_requests)
+            tel_before = len(store.read_telemetry())
+            records, duration_s = await run_concurrency_step(
+                client=client,
+                adapter=adapter,
+                store=store,
+                workload=step_workload,
+                concurrency=concurrency,
+                prefix_tag=f"c{concurrency}-p{probe_idx}",
+                timeout_s=args.timeout,
+                on_step_start=on_start,
+                on_step_end=on_end,
+            )
+            step_telemetry = store.read_telemetry()[tel_before:]
+            summaries = summarize_run(
+                records,
+                step_telemetry,
+                step_durations_s={concurrency: duration_s},
+            )
+            return summaries[0]
+
+        slo_result = await search_slo_knee(
+            probe_fn,
+            search_cfg,
+            run_id=store.run_id,
+            backend=server_meta.backend,
+            model_id=model_id,
+        )
+
+        probed_levels = tuple(sorted({p.concurrency for p in slo_result.probes}))
+        store.write_manifest(replace(manifest, concurrency_levels=probed_levels))
+
+    report = build_report(store.run_dir)
+    write_summary_json(store.run_dir, report)
+    write_slo_result_json(store.run_dir, slo_result)
+    return store, slo_result
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
     if args.command == "run":
@@ -289,6 +462,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps(diff.to_dict(), indent=2))
         else:
             print(format_diff_markdown(diff), end="")
+        return 0
+    if args.command == "find-slo":
+        try:
+            store, slo_result = asyncio.run(execute_find_slo(args))
+        except (RuntimeError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        print(format_slo_markdown(slo_result), end="")
+        print(f"\nRun and SLO artifacts written to: {store.run_dir}")
         return 0
     return 1
 

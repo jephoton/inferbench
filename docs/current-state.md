@@ -1,12 +1,13 @@
 # Current state
 
 - **Scoping level:** `guided`
-- **Active issue:** [#12 — Second BackendAdapter (LlamaCppAdapter) and live swappability verification](https://github.com/jephoton/inferbench/issues/12) (M2)
+- **Active issue:** [#13 — Option C: Automated SLO Knee Finder and Bottleneck Classifier](https://github.com/jephoton/inferbench/issues/13) (M2 end-of-milestone)
 - **Project board:** [InferBench](https://github.com/users/jephoton/projects/1)
 - **Active decision records:**
   - [ADR 0001 — Starter model and precision](decisions/0001-starter-model.md) (Accepted)
   - [ADR 0002 — Swappable BackendAdapter contract and telemetry boundary](decisions/0002-backend-adapter.md) (Accepted)
   - [ADR 0003 — Closed-loop load-generation model, warmup, and SSE timing rules](decisions/0003-load-harness-model.md) (Accepted)
+  - [ADR 0004 — Automated SLO knee finder and bottleneck classifier](decisions/0004-slo-knee-finder.md) (Accepted)
 
 ## Environment baseline (verified)
 
@@ -113,6 +114,17 @@ LD_LIBRARY_PATH="$HOME/.local/llama-cpp:${LD_LIBRARY_PATH:-}" "$HOME/.local/llam
 "$HOME/.venvs/inferbench-dev/bin/inferbench" diff "$HOME/inferbench-runs/<run_a>" "$HOME/inferbench-runs/<run_b>"
 ```
 
+### Find maximum SLO-compliant concurrency `C*` via `inferbench find-slo` (verified live on WSL2 vLLM)
+
+```bash
+"$HOME/.venvs/inferbench-dev/bin/inferbench" find-slo \
+  --backend vllm --base-url http://127.0.0.1:8000 \
+  --slo-ttft-p95 250 --slo-itl-p95 35 \
+  --max-concurrency 16 --min-requests 8 --waves 2 \
+  --prompt-words 128 --max-tokens 64 --warmup 2 \
+  --output-dir "$HOME/inferbench-runs"
+```
+
 ## Current state and next step
 
 - **M0 complete:**
@@ -124,11 +136,12 @@ LD_LIBRARY_PATH="$HOME/.local/llama-cpp:${LD_LIBRARY_PATH:-}" "$HOME/.local/llam
   - `#5` ([PR #8](https://github.com/jephoton/inferbench/pull/8)): deterministic seeded workload generator (`src/inferbench/workload.py`) and append-only `RunStore` (`src/inferbench/storage/run_store.py`, `schema_version=1`).
   - `#6` ([PR #9](https://github.com/jephoton/inferbench/pull/9)): ADR 0003 accepted; SSE stream parser and closed-loop concurrency sweep runner (`src/inferbench/harness/`).
   - `#7` ([PR #10](https://github.com/jephoton/inferbench/pull/10)): `TelemetryLoop`, summary metrics, `inferbench run` CLI, and live WSL2 smoke sweep (`Qwen/Qwen2.5-3B-Instruct`, BF16, `C = 1, 2, 4`, `0` errors, `0.0` prefix-cache hits delta, `0` batched chunks, linear KV% `0.10% -> 0.20% -> 0.40%`).
-- **M2 in progress ([Milestone #3](https://github.com/jephoton/inferbench/milestone/3)):**
+- **M2 ready for end-of-milestone review ([Milestone #3](https://github.com/jephoton/inferbench/milestone/3)):**
   - `#11` ([PR #14](https://github.com/jephoton/inferbench/pull/14)): derived `TPOT p50/p95`, data-quality warnings, rebuildable `inferbench report` (`summary.json` + Markdown), and `inferbench diff` with workload-mismatch warnings.
-  - `#12` implemented and live-verified: `LlamaCppAdapter` (`--backend llama-cpp`) plugged into `inferbench` with zero changes to `harness/` or `telemetry/loop.py` (`51` unit tests + `ruff` passing). Live `llama-server b13656` (`Qwen2.5-3B-Instruct-f16.gguf`, `-ngl 99 -c 16384 -np 4 --metrics`, `5 s` startup, `6,834–6,838 MiB` VRAM, `0 MiB` after stop) ran `26/26` requests (`C = 1, 2, 4`) with `0` errors (`TTFT p50`: `37.1 -> 98.1 -> 131.3 ms`; `ITL p50`: `16.6 -> 17.4 -> 19.0 ms`; throughput `59.6 -> 108.0 -> 190.8 tok/s`) and diffed cleanly against vLLM via `inferbench diff`.
-  - Refreshed `docs/architecture.md` with implemented component/issue diagram.
-- **Next step:** Review and merge `#12`, then start [#13](https://github.com/jephoton/inferbench/issues/13) (`learning`: Option C automated SLO knee finder and bottleneck classifier).
+  - `#12` ([PR #15](https://github.com/jephoton/inferbench/pull/15)): `LlamaCppAdapter` (`--backend llama-cpp`) plugged into `inferbench` with zero changes to `harness/` or `telemetry/loop.py`, live-verified against `llama-server b13656` (`Qwen2.5-3B-Instruct-f16.gguf`) and diffed against vLLM.
+  - `#13` implemented and live-verified: accepted ADR 0004 (`docs/decisions/0004-slo-knee-finder.md`), added `peak_waiting_requests` and `preemptions_delta` to `ConcurrencySummary`, exposed `run_warmup`/`run_concurrency_step` in `runner.py`, implemented galloping SLO search + causal bottleneck classifier (`src/inferbench/slo.py`) and `inferbench find-slo` CLI (`59` unit tests + `ruff` passing). Live WSL2 vLLM verification (`Qwen/Qwen2.5-3B-Instruct`, BF16, `prompt_words=128`, `max_tokens=64`, SLO `TTFT p95 <= 250ms` & `ITL p95 <= 35ms`, `max_concurrency=16`) converged in 8 probes (`1, 2, 4, 8, 16, 12, 10, 11`) to `C* = 11` (`555.8 tok/s`, `8.68 req/s`), `C_fail = 12` (`TTFT p95 = 264.4ms`, `ITL p95 = 20.4ms`, `KV% = 1.61%`, `0` errors), diagnosed `prefill_queueing`, wrote atomic `slo_result.json` + `summary.json`, and rebuilt cleanly via `inferbench report`.
+  - Refreshed `docs/architecture.md` with `Mx-y` milestone-slice labels across the full M0–M2 pipeline.
+- **Next step:** End-of-milestone M2 sprint review on `#13`, close `#13` and Milestone M2, then scope M3 (Option A static interactive web explorer Live Link + controlled AC-powered benchmark campaign + Nebius runbook).
 
 ## Known risks and open questions
 

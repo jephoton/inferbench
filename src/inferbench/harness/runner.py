@@ -93,6 +93,74 @@ async def _run_closed_loop_step(
     return records
 
 
+async def run_warmup(
+    *,
+    client: httpx.AsyncClient,
+    adapter: BackendAdapter,
+    store: RunStore,
+    workload: WorkloadConfig,
+    warmup_requests: int,
+    timeout_s: float = 120.0,
+    clock: ClockFn = time.perf_counter,
+) -> list[RequestRecord]:
+    """Run one-time pre-sweep warmup requests marked with is_warmup=True."""
+    if warmup_requests <= 0:
+        return []
+    warmup_cfg = replace(workload, num_requests=warmup_requests)
+    warmup_specs = generate_workload(warmup_cfg, prefix_tag="warmup")
+    return await _run_closed_loop_step(
+        client=client,
+        adapter=adapter,
+        store=store,
+        specs=warmup_specs,
+        concurrency=1,
+        prefix_tag="warmup",
+        is_warmup=True,
+        timeout_s=timeout_s,
+        clock=clock,
+    )
+
+
+async def run_concurrency_step(
+    *,
+    client: httpx.AsyncClient,
+    adapter: BackendAdapter,
+    store: RunStore,
+    workload: WorkloadConfig,
+    concurrency: int,
+    prefix_tag: str | None = None,
+    timeout_s: float = 120.0,
+    on_step_start: StepHook | None = None,
+    on_step_end: StepHook | None = None,
+    clock: ClockFn = time.perf_counter,
+) -> tuple[list[RequestRecord], float]:
+    """Execute one closed-loop concurrency step with lifecycle hooks and duration timing."""
+    tag = prefix_tag if prefix_tag is not None else f"c{concurrency}"
+    specs = generate_workload(workload, prefix_tag=tag)
+
+    if on_step_start is not None:
+        await on_step_start(concurrency)
+    step_t0 = clock()
+    try:
+        records = await _run_closed_loop_step(
+            client=client,
+            adapter=adapter,
+            store=store,
+            specs=specs,
+            concurrency=concurrency,
+            prefix_tag=tag,
+            is_warmup=False,
+            timeout_s=timeout_s,
+            clock=clock,
+        )
+    finally:
+        duration_s = clock() - step_t0
+        if on_step_end is not None:
+            await on_step_end(concurrency)
+
+    return records, duration_s
+
+
 async def run_sweep(
     *,
     client: httpx.AsyncClient,
@@ -104,49 +172,34 @@ async def run_sweep(
     clock: ClockFn = time.perf_counter,
 ) -> SweepResult:
     """Run one-time pre-sweep warmup followed by closed-loop concurrency steps."""
-    if config.warmup_requests > 0:
-        warmup_cfg = replace(config.workload, num_requests=config.warmup_requests)
-        warmup_specs = generate_workload(warmup_cfg, prefix_tag="warmup")
-        await _run_closed_loop_step(
-            client=client,
-            adapter=adapter,
-            store=store,
-            specs=warmup_specs,
-            concurrency=1,
-            prefix_tag="warmup",
-            is_warmup=True,
-            timeout_s=config.timeout_s,
-            clock=clock,
-        )
+    await run_warmup(
+        client=client,
+        adapter=adapter,
+        store=store,
+        workload=config.workload,
+        warmup_requests=config.warmup_requests,
+        timeout_s=config.timeout_s,
+        clock=clock,
+    )
 
     total_requests = 0
     failed_requests = 0
     step_durations_s: dict[int, float] = {}
 
     for concurrency in config.concurrency_levels:
-        tag = f"c{concurrency}"
-        specs = generate_workload(config.workload, prefix_tag=tag)
-
-        if on_step_start is not None:
-            await on_step_start(concurrency)
-        step_t0 = clock()
-        try:
-            records = await _run_closed_loop_step(
-                client=client,
-                adapter=adapter,
-                store=store,
-                specs=specs,
-                concurrency=concurrency,
-                prefix_tag=tag,
-                is_warmup=False,
-                timeout_s=config.timeout_s,
-                clock=clock,
-            )
-        finally:
-            step_durations_s[concurrency] = clock() - step_t0
-            if on_step_end is not None:
-                await on_step_end(concurrency)
-
+        records, duration_s = await run_concurrency_step(
+            client=client,
+            adapter=adapter,
+            store=store,
+            workload=config.workload,
+            concurrency=concurrency,
+            prefix_tag=f"c{concurrency}",
+            timeout_s=config.timeout_s,
+            on_step_start=on_step_start,
+            on_step_end=on_step_end,
+            clock=clock,
+        )
+        step_durations_s[concurrency] = duration_s
         total_requests += len(records)
         failed_requests += sum(1 for r in records if r.error is not None)
 
