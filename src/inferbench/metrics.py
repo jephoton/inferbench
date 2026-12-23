@@ -44,6 +44,8 @@ class ConcurrencySummary:
     peak_vram_used_mib: int | None
     prefix_cache_hits_delta: float | None
     batched_chunk_requests: int
+    peak_waiting_requests: float | None = None
+    preemptions_delta: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -64,6 +66,8 @@ class ConcurrencySummary:
             "peak_vram_used_mib": self.peak_vram_used_mib,
             "prefix_cache_hits_delta": self.prefix_cache_hits_delta,
             "batched_chunk_requests": self.batched_chunk_requests,
+            "peak_waiting_requests": self.peak_waiting_requests,
+            "preemptions_delta": self.preemptions_delta,
         }
 
 
@@ -85,6 +89,11 @@ def collect_warnings(summaries: list[ConcurrencySummary]) -> list[str]:
         if s.failed_requests > 0:
             warnings.append(
                 f"C={s.concurrency}: {s.failed_requests}/{s.total_requests} failed requests"
+            )
+        if s.preemptions_delta is not None and s.preemptions_delta > 0.0:
+            warnings.append(
+                f"C={s.concurrency}: preemptions_delta={s.preemptions_delta:.0f} "
+                "(KV-cache preemptions occurred during step)"
             )
     return warnings
 
@@ -156,10 +165,24 @@ def summarize_run(
             if s.server_metrics is not None
             and s.server_metrics.prefix_cache_hits_total is not None
         ]
+        waiting_vals = [
+            s.server_metrics.num_requests_waiting
+            for s in samples
+            if s.server_metrics is not None
+            and s.server_metrics.num_requests_waiting is not None
+        ]
+        preempt_vals = [
+            s.server_metrics.num_preemptions_total
+            for s in samples
+            if s.server_metrics is not None
+            and s.server_metrics.num_preemptions_total is not None
+        ]
 
         peak_kv = max(kv_vals) if kv_vals else None
         peak_vram = max(vram_vals) if vram_vals else None
         hits_delta = (max(hit_vals) - min(hit_vals)) if hit_vals else None
+        peak_waiting = max(waiting_vals) if waiting_vals else None
+        preemptions_delta = (max(preempt_vals) - min(preempt_vals)) if preempt_vals else None
 
         summaries.append(
             ConcurrencySummary(
@@ -180,6 +203,8 @@ def summarize_run(
                 peak_vram_used_mib=peak_vram,
                 prefix_cache_hits_delta=hits_delta,
                 batched_chunk_requests=batched,
+                peak_waiting_requests=peak_waiting,
+                preemptions_delta=preemptions_delta,
             )
         )
 
