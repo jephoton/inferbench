@@ -1,7 +1,7 @@
 # Current state
 
 - **Scoping level:** `guided`
-- **Active issue:** [#7 — Background telemetry loop, inferbench run CLI, and live WSL2 vLLM smoke sweep](https://github.com/jephoton/inferbench/issues/7) (M1)
+- **Active issue:** [#11 — Rebuildable inferbench report and inferbench diff CLI (Markdown + JSON export)](https://github.com/jephoton/inferbench/issues/11) (M2)
 - **Project board:** [InferBench](https://github.com/users/jephoton/projects/1)
 - **Active decision records:**
   - [ADR 0001 — Starter model and precision](decisions/0001-starter-model.md) (Accepted)
@@ -78,6 +78,13 @@ curl -sf http://127.0.0.1:8000/metrics | grep -E "^vllm:(kv_cache_usage_perc|num
   --output-dir "$HOME/inferbench-runs"
 ```
 
+### Rebuild reports and diff saved runs (verified on live M1 run)
+
+```bash
+"$HOME/.venvs/inferbench-dev/bin/inferbench" report "$HOME/inferbench-runs/<run_id>"
+"$HOME/.venvs/inferbench-dev/bin/inferbench" diff "$HOME/inferbench-runs/<run_a>" "$HOME/inferbench-runs/<run_b>"
+```
+
 ## Current state and next step
 
 - **M0 complete:**
@@ -85,11 +92,13 @@ curl -sf http://127.0.0.1:8000/metrics | grep -E "^vllm:(kv_cache_usage_perc|num
   - `#2` ([PR #4](https://github.com/jephoton/inferbench/pull/4)): accepted ADR 0001 and ADR 0002, scaffolded `inferbench`, implemented `BackendAdapter` protocol, `VllmAdapter`, and optional `GpuSampler` (`14` unit tests + `ruff` passing).
 - Repository renamed to `jephoton/inferbench`; Python package is `inferbench`.
 - Planned direction for future milestones (M1–M3): M1 core load harness & raw run artifacts, M2 rebuildable reporter + second backend (`llama.cpp`) + Option C SLO knee finder/bottleneck classifier, M3 Option A static interactive explorer (Syntax Hacks Live Link) + Nebius runbook.
-- **M1 in progress ([Milestone #2](https://github.com/jephoton/inferbench/milestone/2)):**
+- **M1 complete ([Milestone #2](https://github.com/jephoton/inferbench/milestone/2)):**
   - `#5` ([PR #8](https://github.com/jephoton/inferbench/pull/8)): deterministic seeded workload generator (`src/inferbench/workload.py`) and append-only `RunStore` (`src/inferbench/storage/run_store.py`, `schema_version=1`).
   - `#6` ([PR #9](https://github.com/jephoton/inferbench/pull/9)): ADR 0003 accepted; SSE stream parser and closed-loop concurrency sweep runner (`src/inferbench/harness/`).
-  - `#7` implemented and live-verified against WSL2 `vllm 0.35.0` (`Qwen/Qwen2.5-3B-Instruct`, BF16, `C = 1, 2, 4`, `num_requests = 8`, `prompt_words = 64`, `max_tokens = 64`): `26/26` requests (`2` warmup + `24` measured) succeeded with `0` errors, `0.0` prefix-cache hits delta across all steps, `0` batched SSE chunks, `267` telemetry samples, flat `13,736 MiB` VRAM (`0 MiB` after stop), and exact linear peak KV-cache scaling (`0.10%` -> `0.20%` -> `0.40%`).
-- **Next step:** Complete M1 end-of-milestone sprint review and merge `#7` to close M1, then propose Milestone M2 and its issues.
+  - `#7` ([PR #10](https://github.com/jephoton/inferbench/pull/10)): `TelemetryLoop`, summary metrics, `inferbench run` CLI, and live WSL2 smoke sweep (`Qwen/Qwen2.5-3B-Instruct`, BF16, `C = 1, 2, 4`, `0` errors, `0.0` prefix-cache hits delta, `0` batched chunks, linear KV% `0.10% -> 0.20% -> 0.40%`).
+- **M2 in progress ([Milestone #3](https://github.com/jephoton/inferbench/milestone/3)):**
+  - `#11` implemented locally: derived `TPOT p50/p95`, data-quality warnings, rebuildable `inferbench report` (`summary.json` + Markdown), and `inferbench diff` (`46` unit tests + `ruff` passing; byte-identical rebuild verified on live M1 run).
+- **Next step:** Review and merge `#11`, then start [#12](https://github.com/jephoton/inferbench/issues/12) (`LlamaCppAdapter` + live `llama-server` swappability verification).
 
 ## Known risks and open questions
 
