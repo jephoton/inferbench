@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
+from typing import Any
 
 from inferbench.storage.run_store import RequestRecord, TelemetryRecord
 
@@ -35,12 +36,57 @@ class ConcurrencySummary:
     itl_p50_ms: float | None
     itl_p95_ms: float | None
     itl_p99_ms: float | None
+    tpot_p50_ms: float | None
+    tpot_p95_ms: float | None
     output_tok_per_s: float | None
     req_per_s: float | None
     peak_kv_cache_perc: float | None
     peak_vram_used_mib: int | None
     prefix_cache_hits_delta: float | None
     batched_chunk_requests: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "concurrency": self.concurrency,
+            "total_requests": self.total_requests,
+            "failed_requests": self.failed_requests,
+            "ttft_p50_ms": self.ttft_p50_ms,
+            "ttft_p95_ms": self.ttft_p95_ms,
+            "ttft_p99_ms": self.ttft_p99_ms,
+            "itl_p50_ms": self.itl_p50_ms,
+            "itl_p95_ms": self.itl_p95_ms,
+            "itl_p99_ms": self.itl_p99_ms,
+            "tpot_p50_ms": self.tpot_p50_ms,
+            "tpot_p95_ms": self.tpot_p95_ms,
+            "output_tok_per_s": self.output_tok_per_s,
+            "req_per_s": self.req_per_s,
+            "peak_kv_cache_perc": self.peak_kv_cache_perc,
+            "peak_vram_used_mib": self.peak_vram_used_mib,
+            "prefix_cache_hits_delta": self.prefix_cache_hits_delta,
+            "batched_chunk_requests": self.batched_chunk_requests,
+        }
+
+
+def collect_warnings(summaries: list[ConcurrencySummary]) -> list[str]:
+    """Emit explicit data-quality warnings for a run's derived summaries."""
+    warnings: list[str] = []
+    for s in summaries:
+        if s.prefix_cache_hits_delta is not None and s.prefix_cache_hits_delta > 0.0:
+            warnings.append(
+                f"C={s.concurrency}: prefix_cache_hits_delta={s.prefix_cache_hits_delta:.0f} "
+                "(prefill TTFT may be understated due to prefix-cache hits)"
+            )
+        if s.batched_chunk_requests > 0:
+            warnings.append(
+                f"C={s.concurrency}: {s.batched_chunk_requests}/{s.total_requests} requests "
+                "showed batched SSE chunks (len(itl_ms) + 1 < completion_tokens); "
+                "compare ITL against TPOT"
+            )
+        if s.failed_requests > 0:
+            warnings.append(
+                f"C={s.concurrency}: {s.failed_requests}/{s.total_requests} failed requests"
+            )
+    return warnings
 
 
 def summarize_run(
@@ -67,6 +113,13 @@ def summarize_run(
 
         ttfts = [r.ttft_ms for r in ok_recs if r.ttft_ms is not None]
         itls = [gap for r in ok_recs for gap in r.itl_ms]
+        tpots = [
+            (r.total_ms - r.ttft_ms) / (r.completion_tokens - 1)
+            for r in ok_recs
+            if r.ttft_ms is not None
+            and r.completion_tokens > 1
+            and r.total_ms >= r.ttft_ms
+        ]
         total_out_tokens = sum(r.completion_tokens for r in ok_recs)
 
         duration_s: float | None = None
@@ -119,6 +172,8 @@ def summarize_run(
                 itl_p50_ms=percentile(itls, 50.0),
                 itl_p95_ms=percentile(itls, 95.0),
                 itl_p99_ms=percentile(itls, 99.0),
+                tpot_p50_ms=percentile(tpots, 50.0),
+                tpot_p95_ms=percentile(tpots, 95.0),
                 output_tok_per_s=output_tok_per_s,
                 req_per_s=req_per_s,
                 peak_kv_cache_perc=peak_kv,

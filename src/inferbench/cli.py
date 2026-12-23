@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -15,6 +16,13 @@ from inferbench.adapters.base import BackendAdapter
 from inferbench.adapters.vllm import VllmAdapter
 from inferbench.harness.runner import SweepConfig, run_sweep
 from inferbench.metrics import ConcurrencySummary, summarize_run
+from inferbench.reporting import (
+    build_report,
+    diff_runs,
+    format_diff_markdown,
+    format_report_markdown,
+    write_summary_json,
+)
 from inferbench.storage.run_store import (
     SCHEMA_VERSION,
     RunManifest,
@@ -81,6 +89,25 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     run_p.add_argument("--output-dir", type=Path, default=Path("runs"))
     run_p.add_argument("--no-gpu-sampler", action="store_true")
     run_p.add_argument("--no-ignore-eos", action="store_true")
+
+    rep_p = sub.add_parser("report", help="Rebuild summary.json and Markdown report from a run dir")
+    rep_p.add_argument("run_dir", type=Path, help="Path to a RunStore directory")
+    rep_p.add_argument(
+        "--markdown-out",
+        type=Path,
+        default=None,
+        help="Optional path to write Markdown report",
+    )
+    rep_p.add_argument(
+        "--no-write-json",
+        action="store_true",
+        help="Print report without writing summary.json into run_dir",
+    )
+
+    diff_p = sub.add_parser("diff", help="Compare two saved benchmark run directories")
+    diff_p.add_argument("run_a", type=Path, help="Baseline run directory (A)")
+    diff_p.add_argument("run_b", type=Path, help="Comparison run directory (B)")
+    diff_p.add_argument("--json", dest="as_json", action="store_true", help="Output JSON diff")
 
     return parser.parse_args(argv)
 
@@ -235,6 +262,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
         print(format_summary_table(summaries))
         print(f"\nRun artifacts written to: {store.run_dir}")
+        return 0
+    if args.command == "report":
+        try:
+            report = build_report(args.run_dir)
+        except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if not args.no_write_json:
+            write_summary_json(args.run_dir, report)
+        md = format_report_markdown(report)
+        if args.markdown_out is not None:
+            args.markdown_out.write_text(md, encoding="utf-8")
+        print(md, end="")
+        return 0
+    if args.command == "diff":
+        try:
+            diff = diff_runs(args.run_a, args.run_b)
+        except (FileNotFoundError, ValueError, json.JSONDecodeError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if args.as_json:
+            print(json.dumps(diff.to_dict(), indent=2))
+        else:
+            print(format_diff_markdown(diff), end="")
         return 0
     return 1
 
