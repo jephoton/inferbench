@@ -1,7 +1,7 @@
 # Current state
 
 - **Scoping level:** `guided`
-- **Active issue:** [#11 — Rebuildable inferbench report and inferbench diff CLI (Markdown + JSON export)](https://github.com/jephoton/inferbench/issues/11) (M2)
+- **Active issue:** [#12 — Second BackendAdapter (LlamaCppAdapter) and live swappability verification](https://github.com/jephoton/inferbench/issues/12) (M2)
 - **Project board:** [InferBench](https://github.com/users/jephoton/projects/1)
 - **Active decision records:**
   - [ADR 0001 — Starter model and precision](decisions/0001-starter-model.md) (Accepted)
@@ -78,7 +78,35 @@ curl -sf http://127.0.0.1:8000/metrics | grep -E "^vllm:(kv_cache_usage_perc|num
   --output-dir "$HOME/inferbench-runs"
 ```
 
-### Rebuild reports and diff saved runs (verified on live M1 run)
+### Install and launch `llama-server` locally (verified CUDA 12.8 in WSL2)
+
+```bash
+mkdir -p "$HOME/.local/llama-cpp" "$HOME/.cache/gguf"
+curl -fL -o /tmp/llama.tar.gz "https://github.com/ggml-org/llama.cpp/releases/download/b13656/llama-b13656-bin-ubuntu-cuda-12.8-x64.tar.gz"
+curl -fL -o /tmp/cudart.tar.gz "https://github.com/ggml-org/llama.cpp/releases/download/b13656/cudart-llama-b13656-bin-ubuntu-cuda-12.8-x64.tar.gz"
+tar -xzf /tmp/llama.tar.gz -C "$HOME/.local/llama-cpp" --strip-components=1
+tar -xzf /tmp/cudart.tar.gz -C "$HOME/.local/llama-cpp" --strip-components=1
+rm -f /tmp/llama.tar.gz /tmp/cudart.tar.gz
+
+HF_HUB_DISABLE_XET=1 "$HOME/.venvs/syntaxhacks-vllm/bin/python" -c \
+  'from huggingface_hub import hf_hub_download; print(hf_hub_download("bartowski/Qwen2.5-3B-Instruct-GGUF", "Qwen2.5-3B-Instruct-f16.gguf", local_dir="~/.cache/gguf"))'
+
+LD_LIBRARY_PATH="$HOME/.local/llama-cpp:${LD_LIBRARY_PATH:-}" "$HOME/.local/llama-cpp/llama-server" \
+  -m "$HOME/.cache/gguf/Qwen2.5-3B-Instruct-f16.gguf" \
+  --alias "Qwen/Qwen2.5-3B-Instruct" \
+  --host 127.0.0.1 --port 8081 -ngl 99 -c 16384 -np 4 --metrics
+```
+
+### Run a concurrency sweep against `llama-server`
+
+```bash
+"$HOME/.venvs/inferbench-dev/bin/inferbench" run \
+  --backend llama-cpp --base-url http://127.0.0.1:8081 \
+  --concurrency 1,2,4 --num-requests 8 --prompt-words 64 --max-tokens 64 \
+  --seed 42 --warmup 2 --output-dir "$HOME/inferbench-runs"
+```
+
+### Rebuild reports and diff saved runs (verified on live M1/M2 runs)
 
 ```bash
 "$HOME/.venvs/inferbench-dev/bin/inferbench" report "$HOME/inferbench-runs/<run_id>"
@@ -97,10 +125,14 @@ curl -sf http://127.0.0.1:8000/metrics | grep -E "^vllm:(kv_cache_usage_perc|num
   - `#6` ([PR #9](https://github.com/jephoton/inferbench/pull/9)): ADR 0003 accepted; SSE stream parser and closed-loop concurrency sweep runner (`src/inferbench/harness/`).
   - `#7` ([PR #10](https://github.com/jephoton/inferbench/pull/10)): `TelemetryLoop`, summary metrics, `inferbench run` CLI, and live WSL2 smoke sweep (`Qwen/Qwen2.5-3B-Instruct`, BF16, `C = 1, 2, 4`, `0` errors, `0.0` prefix-cache hits delta, `0` batched chunks, linear KV% `0.10% -> 0.20% -> 0.40%`).
 - **M2 in progress ([Milestone #3](https://github.com/jephoton/inferbench/milestone/3)):**
-  - `#11` implemented locally: derived `TPOT p50/p95`, data-quality warnings, rebuildable `inferbench report` (`summary.json` + Markdown), and `inferbench diff` (`46` unit tests + `ruff` passing; byte-identical rebuild verified on live M1 run).
-- **Next step:** Review and merge `#11`, then start [#12](https://github.com/jephoton/inferbench/issues/12) (`LlamaCppAdapter` + live `llama-server` swappability verification).
+  - `#11` ([PR #14](https://github.com/jephoton/inferbench/pull/14)): derived `TPOT p50/p95`, data-quality warnings, rebuildable `inferbench report` (`summary.json` + Markdown), and `inferbench diff` with workload-mismatch warnings.
+  - `#12` implemented and live-verified: `LlamaCppAdapter` (`--backend llama-cpp`) plugged into `inferbench` with zero changes to `harness/` or `telemetry/loop.py` (`51` unit tests + `ruff` passing). Live `llama-server b13656` (`Qwen2.5-3B-Instruct-f16.gguf`, `-ngl 99 -c 16384 -np 4 --metrics`, `5 s` startup, `6,834–6,838 MiB` VRAM, `0 MiB` after stop) ran `26/26` requests (`C = 1, 2, 4`) with `0` errors (`TTFT p50`: `37.1 -> 98.1 -> 131.3 ms`; `ITL p50`: `16.6 -> 17.4 -> 19.0 ms`; throughput `59.6 -> 108.0 -> 190.8 tok/s`) and diffed cleanly against vLLM via `inferbench diff`.
+  - Refreshed `docs/architecture.md` with implemented component/issue diagram.
+- **Next step:** Review and merge `#12`, then start [#13](https://github.com/jephoton/inferbench/issues/13) (`learning`: Option C automated SLO knee finder and bottleneck classifier).
 
 ## Known risks and open questions
+
+- **`llama.cpp` token-level prefix-cache hits (caught live by `#11` warnings in `#12`):** `llama-server` matches KV cache token-by-token from token 0 (not 16-token blocks like vLLM), so shared leading characters in `[c1-0001 seed-42]` vs. `[c1-0002 seed-42]` caused `24–28` cached prompt tokens per step. For strict zero-cache `llama.cpp` sweeps in M3, either pass `--no-cache-prompt` or randomize token 0 of the prefix.
 
 - **Laptop GPU power/clock ramp-up (observed in `#7` smoke sweep):** `C = 1` showed `157.7 ms` `p50` ITL (`7.1 tok/s`) before dropping to `40.1–40.8 ms` `p50` ITL at `C = 2` and `C = 4` (`46.1` -> `85.8 tok/s`), consistent with laptop GPU power-cap/P-state ramp-up under low utilization (`40W` laptop power limit observed earlier). Ensure AC power and adequate warmup (or log GPU power/clock state) before recording formal M2/M3 benchmark curves.
 

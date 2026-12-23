@@ -1,6 +1,7 @@
 """InferBench: reproducible LLM inference serving and concurrency load-testing testbed."""
 
 from inferbench.adapters.base import BackendAdapter
+from inferbench.adapters.llama_cpp import LlamaCppAdapter
 from inferbench.adapters.vllm import VllmAdapter
 from inferbench.harness.runner import SweepConfig, SweepResult, run_sweep
 from inferbench.harness.sse import stream_completion
@@ -44,6 +45,7 @@ __all__ = [
     "GpuSampler",
     "HardwareInfo",
     "InferenceRequestSpec",
+    "LlamaCppAdapter",
     "NullGpuSampler",
     "NvidiaSmiGpuSampler",
     "PreparedRequest",
