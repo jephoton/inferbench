@@ -13,6 +13,7 @@ from pathlib import Path
 import httpx
 
 from inferbench.adapters.base import BackendAdapter
+from inferbench.adapters.llama_cpp import LlamaCppAdapter
 from inferbench.adapters.vllm import VllmAdapter
 from inferbench.harness.runner import SweepConfig, run_sweep
 from inferbench.metrics import ConcurrencySummary, summarize_run
@@ -65,7 +66,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     sub = parser.add_subparsers(dest="command", required=True)
 
     run_p = sub.add_parser("run", help="Run a closed-loop concurrency sweep")
-    run_p.add_argument("--backend", choices=["vllm"], default="vllm")
+    run_p.add_argument("--backend", choices=["vllm", "llama-cpp"], default="vllm")
     run_p.add_argument("--base-url", default="http://127.0.0.1:8000")
     run_p.add_argument(
         "--model",
@@ -164,6 +165,8 @@ def format_summary_table(summaries: list[ConcurrencySummary]) -> str:
 def _build_adapter(backend: str, base_url: str) -> BackendAdapter:
     if backend == "vllm":
         return VllmAdapter(base_url=base_url)
+    if backend == "llama-cpp":
+        return LlamaCppAdapter(base_url=base_url)
     raise ValueError(f"Unsupported backend: {backend}")
 
 
