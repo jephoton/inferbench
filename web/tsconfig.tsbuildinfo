@@ -1,1 +1,0 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/types.ts","./src/components/ChartCanvas.tsx","./src/components/DiffView.tsx","./src/components/ScalingView.tsx","./src/components/SloCalculatorView.tsx","./src/components/UploadInspectorView.tsx","./src/lib/sloEval.test.ts","./src/lib/sloEval.ts"],"version":"5.9.3"}
