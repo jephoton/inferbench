@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "run_id": "20261224T070705Z-03ad2c77",
+  "backend": "llama-cpp",
+  "model_id": "Qwen/Qwen2.5-3B-Instruct",
+  "targets": {
+    "ttft_p95_ms": 250.0,
+    "itl_p95_ms": 35.0,
+    "max_error_rate": 0.0,
+    "decode_metric": "itl"
+  },
+  "max_concurrency": 16,
+  "max_passing_concurrency": 4,
+  "first_failing_concurrency": 5,
+  "peak_passing_tok_per_s": 186.51618296222634,
+  "peak_passing_req_per_s": 2.9143153587847865,
+  "diagnosis": {
+    "primary_bottleneck": "decode_bandwidth",
+    "contributing_factors": [
+      "decode_bandwidth"
+    ],
+    "evidence": {
+      "failing_concurrency": 5,
+      "baseline_concurrency": 4,
+      "violated_slos": [
+        "itl_p95_ms"
+      ],
+      "error_rate": 0.0,
+      "ttft_p95_ms": 241.3999558999933,
+      "decode_metric": "itl_p95_ms",
+      "decode_p95_ms": 58.186839150039305,
+      "peak_kv_cache_perc": null,
+      "kv_saturation_threshold": 0.85,
+      "preemptions_delta": 0.0,
+      "peak_waiting_requests": 0.0,
+      "batched_chunk_requests": 0,
+      "ttft_p95_ratio_vs_baseline": 1.2003723846213603,
+      "decode_p95_ratio_vs_baseline": 2.888484306203094
+    },
+    "telemetry_limitations": [
+      "kv_cache_usage_perc unavailable (cannot confirm or rule out KV-cache fill level)"
+    ]
+  },
+  "probes": [
+    {
+      "concurrency": 1,
+      "probe_index": 1,
+      "passed": true,
+      "violated_slos": [],
+      "error_rate": 0.0,
+      "summary": {
+        "concurrency": 1,
+        "total_requests": 8,
+        "failed_requests": 0,
+        "ttft_p50_ms": 55.11584949999815,
+        "ttft_p95_ms": 69.54462800000414,
+        "ttft_p99_ms": 71.60933679999488,
+        "itl_p50_ms": 16.541571499999463,
+        "itl_p95_ms": 17.42231399999383,
+        "itl_p99_ms": 19.727702800002735,
+        "tpot_p50_ms": 16.618137126984255,
+        "tpot_p95_ms": 16.958577424603163,
+        "output_tok_per_s": 58.041166804646124,
+        "req_per_s": 0.9068932313225957,
+        "peak_kv_cache_perc": null,
+        "peak_vram_used_mib": 7428,
+        "prefix_cache_hits_delta": 0.0,
+        "batched_chunk_requests": 0,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      }
+    },
+    {
+      "concurrency": 2,
+      "probe_index": 2,
+      "passed": true,
+      "violated_slos": [],
+      "error_rate": 0.0,
+      "summary": {
+        "concurrency": 2,
+        "total_requests": 8,
+        "failed_requests": 0,
+        "ttft_p50_ms": 109.86022599999501,
+        "ttft_p95_ms": 127.30162419999829,
+        "ttft_p99_ms": 127.90240003999656,
+        "itl_p50_ms": 17.366940000002273,
+        "itl_p95_ms": 19.039091599996993,
+        "itl_p99_ms": 21.132131280004103,
+        "tpot_p50_ms": 17.417214817460568,
+        "tpot_p95_ms": 18.149716248412535,
+        "output_tok_per_s": 107.06484972023691,
+        "req_per_s": 1.6728882768787017,
+        "peak_kv_cache_perc": null,
+        "peak_vram_used_mib": 7428,
+        "prefix_cache_hits_delta": 0.0,
+        "batched_chunk_requests": 0,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      }
+    },
+    {
+      "concurrency": 4,
+      "probe_index": 3,
+      "passed": true,
+      "violated_slos": [],
+      "error_rate": 0.0,
+      "summary": {
+        "concurrency": 4,
+        "total_requests": 8,
+        "failed_requests": 0,
+        "ttft_p50_ms": 185.90247449999708,
+        "ttft_p95_ms": 201.10422315000136,
+        "ttft_p99_ms": 202.71691423000192,
+        "itl_p50_ms": 18.848410000003923,
+        "itl_p95_ms": 20.144419349996667,
+        "itl_p99_ms": 23.318979990018246,
+        "tpot_p50_ms": 18.73509150000011,
+        "tpot_p95_ms": 19.177940112698725,
+        "output_tok_per_s": 186.51618296222634,
+        "req_per_s": 2.9143153587847865,
+        "peak_kv_cache_perc": null,
+        "peak_vram_used_mib": 7428,
+        "prefix_cache_hits_delta": 0.0,
+        "batched_chunk_requests": 0,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      }
+    },
+    {
+      "concurrency": 8,
+      "probe_index": 4,
+      "passed": false,
+      "violated_slos": [
+        "ttft_p95_ms",
+        "itl_p95_ms"
+      ],
+      "error_rate": 0.0,
+      "summary": {
+        "concurrency": 8,
+        "total_requests": 16,
+        "failed_requests": 0,
+        "ttft_p50_ms": 357.19109549998507,
+        "ttft_p95_ms": 391.81191675000093,
+        "ttft_p99_ms": 395.18793135002,
+        "itl_p50_ms": 37.926623000004156,
+        "itl_p95_ms": 43.19596834999402,
+        "itl_p99_ms": 45.27861851001461,
+        "tpot_p50_ms": 31.143573261904827,
+        "tpot_p95_ms": 41.272646916666645,
+        "output_tok_per_s": 219.25887636575735,
+        "req_per_s": 3.4259199432149585,
+        "peak_kv_cache_perc": null,
+        "peak_vram_used_mib": 7428,
+        "prefix_cache_hits_delta": 0.0,
+        "batched_chunk_requests": 0,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      }
+    },
+    {
+      "concurrency": 8,
+      "probe_index": 5,
+      "passed": false,
+      "violated_slos": [
+        "ttft_p95_ms",
+        "itl_p95_ms"
+      ],
+      "error_rate": 0.0,
+      "summary": {
+        "concurrency": 8,
+        "total_requests": 16,
+        "failed_requests": 0,
+        "ttft_p50_ms": 387.0111589999965,
+        "ttft_p95_ms": 393.63376850000265,
+        "ttft_p99_ms": 394.70294089999953,
+        "itl_p50_ms": 24.266446999988034,
+        "itl_p95_ms": 43.57387455000037,
+        "itl_p99_ms": 46.77280438999702,
+        "tpot_p50_ms": 30.972456142856956,
+        "tpot_p95_ms": 41.26797835317451,
+        "output_tok_per_s": 218.53232100742449,
+        "req_per_s": 3.4145675157410076,
+        "peak_kv_cache_perc": null,
+        "peak_vram_used_mib": 7428,
+        "prefix_cache_hits_delta": 0.0,
+        "batched_chunk_requests": 0,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      }
+    },
+    {
+      "concurrency": 6,
+      "probe_index": 6,
+      "passed": false,
+      "violated_slos": [
+        "ttft_p95_ms",
+        "itl_p95_ms"
+      ],
+      "error_rate": 0.0,
+      "summary": {
+        "concurrency": 6,
+        "total_requests": 12,
+        "failed_requests": 0,
+        "ttft_p50_ms": 291.5383970000107,
+        "ttft_p95_ms": 304.57627360000714,
+        "ttft_p99_ms": 305.4077539200111,
+        "itl_p50_ms": 38.73214549999204,
+        "itl_p95_ms": 42.25345300000782,
+        "itl_p99_ms": 44.8017361499879,
+        "tpot_p50_ms": 39.40397893650798,
+        "tpot_p95_ms": 39.82582992460312,
+        "output_tok_per_s": 138.59651956095195,
+        "req_per_s": 2.165570618139874,
+        "peak_kv_cache_perc": null,
+        "peak_vram_used_mib": 7428,
+        "prefix_cache_hits_delta": 0.0,
+        "batched_chunk_requests": 0,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      }
+    },
+    {
+      "concurrency": 6,
+      "probe_index": 7,
+      "passed": false,
+      "violated_slos": [
+        "ttft_p95_ms",
+        "itl_p95_ms"
+      ],
+      "error_rate": 0.0,
+      "summary": {
+        "concurrency": 6,
+        "total_requests": 12,
+        "failed_requests": 0,
+        "ttft_p50_ms": 310.85325849998924,
+        "ttft_p95_ms": 347.37750400000635,
+        "ttft_p99_ms": 348.0878048000133,
+        "itl_p50_ms": 38.865681000004315,
+        "itl_p95_ms": 40.72265924997964,
+        "itl_p99_ms": 44.32252174999008,
+        "tpot_p50_ms": 39.03013170634942,
+        "tpot_p95_ms": 39.22387478492067,
+        "output_tok_per_s": 138.50834415177448,
+        "req_per_s": 2.1641928773714763,
+        "peak_kv_cache_perc": null,
+        "peak_vram_used_mib": 7428,
+        "prefix_cache_hits_delta": 0.0,
+        "batched_chunk_requests": 0,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      }
+    },
+    {
+      "concurrency": 5,
+      "probe_index": 8,
+      "passed": false,
+      "violated_slos": [
+        "itl_p95_ms"
+      ],
+      "error_rate": 0.0,
+      "summary": {
+        "concurrency": 5,
+        "total_requests": 10,
+        "failed_requests": 0,
+        "ttft_p50_ms": 228.16511400003492,
+        "ttft_p95_ms": 244.91498295002998,
+        "ttft_p99_ms": 248.75311899001986,
+        "itl_p50_ms": 52.09247650000748,
+        "itl_p95_ms": 58.921588399999784,
+        "itl_p99_ms": 61.44470681999738,
+        "tpot_p50_ms": 47.05764921428564,
+        "tpot_p95_ms": 56.425437782539596,
+        "output_tok_per_s": 99.91315991504771,
+        "req_per_s": 1.5611431236726205,
+        "peak_kv_cache_perc": null,
+        "peak_vram_used_mib": 7428,
+        "prefix_cache_hits_delta": 0.0,
+        "batched_chunk_requests": 0,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      }
+    },
+    {
+      "concurrency": 5,
+      "probe_index": 9,
+      "passed": false,
+      "violated_slos": [
+        "itl_p95_ms"
+      ],
+      "error_rate": 0.0,
+      "summary": {
+        "concurrency": 5,
+        "total_requests": 10,
+        "failed_requests": 0,
+        "ttft_p50_ms": 229.67564649999872,
+        "ttft_p95_ms": 241.3999558999933,
+        "ttft_p99_ms": 242.03509597999187,
+        "itl_p50_ms": 48.9880130000131,
+        "itl_p95_ms": 58.186839150039305,
+        "itl_p99_ms": 59.07083284002226,
+        "tpot_p50_ms": 47.45780994444466,
+        "tpot_p95_ms": 55.575912263492455,
+        "output_tok_per_s": 99.41371258518156,
+        "req_per_s": 1.5533392591434618,
+        "peak_kv_cache_perc": null,
+        "peak_vram_used_mib": 7428,
+        "prefix_cache_hits_delta": 0.0,
+        "batched_chunk_requests": 0,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      }
+    }
+  ],
+  "warnings": []
+}

@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "gpu": "NVIDIA RTX 5000 Ada Generation Laptop GPU (16,376 MiB VRAM, compute capability 8.9)",
+  "environment": "WSL2 Ubuntu 26.04.1 LTS, AC power, vllm 0.35.0 (V1) & llama.cpp b13656 (CUDA 12.8)",
+  "runs": [
+    {
+      "id": "vllm-3b-bf16-sweep",
+      "label": "vLLM — Qwen2.5-3B-Instruct (BF16) Sweep",
+      "category": "sweep",
+      "backend": "vllm",
+      "model_id": "Qwen/Qwen2.5-3B-Instruct",
+      "precision": "BF16",
+      "summary_path": "vllm-3b-bf16-sweep/summary.json",
+      "slo_result_path": null,
+      "notes": "Controlled AC-powered concurrency sweep (C=1..16, 16 req/step, 128 prompt words, 64 max tokens, seed 42, --gpu-memory-utilization 0.85)."
+    },
+    {
+      "id": "llamacpp-3b-f16-sweep",
+      "label": "llama.cpp — Qwen2.5-3B-Instruct (F16 GGUF) Sweep",
+      "category": "sweep",
+      "backend": "llama-cpp",
+      "model_id": "Qwen/Qwen2.5-3B-Instruct",
+      "precision": "F16",
+      "summary_path": "llamacpp-3b-f16-sweep/summary.json",
+      "slo_result_path": null,
+      "notes": "Controlled AC-powered concurrency sweep (-ngl 99 -c 32768 -np 16 --no-cache-prompt --metrics), exact same workload as vLLM 3B BF16 sweep with 0 prefix-cache hits."
+    },
+    {
+      "id": "vllm-7b-fp8-sweep",
+      "label": "vLLM — Qwen2.5-7B-Instruct (FP8-dynamic) Sweep",
+      "category": "sweep",
+      "backend": "vllm",
+      "model_id": "RedHatAI/Qwen2.5-7B-Instruct-FP8-dynamic",
+      "precision": "FP8 (W8A8)",
+      "summary_path": "vllm-7b-fp8-sweep/summary.json",
+      "slo_result_path": null,
+      "notes": "Controlled AC-powered concurrency sweep (--gpu-memory-utilization 0.85), exact same workload as 3B sweeps for 3B BF16 vs. 7B FP8 comparison."
+    },
+    {
+      "id": "vllm-3b-bf16-slo",
+      "label": "vLLM — 3B BF16 SLO Knee (prefill_queueing)",
+      "category": "find-slo",
+      "backend": "vllm",
+      "model_id": "Qwen/Qwen2.5-3B-Instruct",
+      "precision": "BF16",
+      "summary_path": "vllm-3b-bf16-slo/summary.json",
+      "slo_result_path": "vllm-3b-bf16-slo/slo_result.json",
+      "notes": "SLO TTFT p95 <= 250ms, ITL p95 <= 35ms (confirm-retries=1): C*=11 (551.7 tok/s), C_fail=12, primary bottleneck prefill_queueing."
+    },
+    {
+      "id": "llamacpp-3b-f16-slo",
+      "label": "llama.cpp — 3B F16 SLO Knee (decode_bandwidth + partial telemetry)",
+      "category": "find-slo",
+      "backend": "llama-cpp",
+      "model_id": "Qwen/Qwen2.5-3B-Instruct",
+      "precision": "F16",
+      "summary_path": "llamacpp-3b-f16-slo/summary.json",
+      "slo_result_path": "llamacpp-3b-f16-slo/slo_result.json",
+      "notes": "Same SLO targets as vLLM 3B (TTFT p95 <= 250ms, ITL p95 <= 35ms): C*=4 (186.5 tok/s), C_fail=5, primary bottleneck decode_bandwidth with graceful kv_cache_usage_perc telemetry_limitations."
+    },
+    {
+      "id": "vllm-7b-fp8-slo-kv",
+      "label": "vLLM — 7B FP8 Long-Prompt SLO Knee (kv_cache_saturation)",
+      "category": "find-slo",
+      "backend": "vllm",
+      "model_id": "RedHatAI/Qwen2.5-7B-Instruct-FP8-dynamic",
+      "precision": "FP8 (W8A8)",
+      "summary_path": "vllm-7b-fp8-slo-kv/summary.json",
+      "slo_result_path": "vllm-7b-fp8-slo-kv/slo_result.json",
+      "notes": "Long-prompt KV-saturation test (--gpu-memory-utilization 0.70, 900 prompt words, 128 max tokens, SLO TTFT p95 <= 3000ms, ITL p95 <= 150ms): C*=22 (460.0 tok/s), C_fail=23 at 92.62% KV cache (96.64% at C=24), primary bottleneck kv_cache_saturation."
+    }
+  ]
+}
