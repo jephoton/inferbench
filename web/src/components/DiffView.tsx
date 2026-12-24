@@ -17,7 +17,10 @@ function fmtDelta(delta: number | null, pct: number | null, suffix = ""): string
 }
 
 export function DiffView({ datasets }: DiffViewProps) {
-  const defaultA = datasets.find((d) => d.entry.id === "vllm-3b-bf16-sweep")?.entry.id ?? datasets[0]?.entry.id ?? "";
+  const defaultA =
+    datasets.find((d) => d.entry.id === "vllm-3b-bf16-sweep")?.entry.id ??
+    datasets[0]?.entry.id ??
+    "";
   const defaultB =
     datasets.find((d) => d.entry.id === "llamacpp-3b-f16-sweep")?.entry.id ??
     datasets[1]?.entry.id ??
@@ -49,6 +52,9 @@ export function DiffView({ datasets }: DiffViewProps) {
     [seriesA, seriesB, dsA, dsB],
   );
 
+  const tagA = `Run A (${dsA?.entry.backend ?? "A"} · ${dsA?.entry.precision ?? ""})`;
+  const tagB = `Run B (${dsB?.entry.backend ?? "B"} · ${dsB?.entry.precision ?? ""})`;
+
   const tokChartConfig: ChartConfiguration = useMemo(
     () => ({
       type: "bar",
@@ -56,37 +62,55 @@ export function DiffView({ datasets }: DiffViewProps) {
         labels: diff.rows.map((r) => `C=${r.concurrency}`),
         datasets: [
           {
-            label: `Run A (${dsA?.entry.backend ?? "A"} · ${dsA?.entry.precision ?? ""})`,
+            label: tagA,
             data: diff.rows.map((r) => r.tokSA),
-            backgroundColor: "rgba(56, 189, 248, 0.7)",
-            borderColor: "#38bdf8",
-            borderWidth: 1,
+            backgroundColor: "rgba(250, 250, 250, 0.22)",
+            borderColor: "#fafafa",
+            borderWidth: 1.5,
           },
           {
-            label: `Run B (${dsB?.entry.backend ?? "B"} · ${dsB?.entry.precision ?? ""})`,
+            label: tagB,
             data: diff.rows.map((r) => r.tokSB),
-            backgroundColor: "rgba(251, 191, 36, 0.7)",
-            borderColor: "#fbbf24",
-            borderWidth: 1,
+            backgroundColor: "rgba(204, 255, 0, 0.28)",
+            borderColor: "#ccff00",
+            borderWidth: 1.5,
           },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: "#cbd5e1" } } },
+        plugins: {
+          legend: {
+            labels: {
+              color: "#a1a1aa",
+              usePointStyle: true,
+              pointStyle: "circle",
+              boxWidth: 8,
+              font: { family: "JetBrains Mono, monospace", size: 11 },
+            },
+          },
+        },
         scales: {
-          x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148, 163, 184, 0.1)" } },
+          x: {
+            ticks: { color: "#a1a1aa", font: { family: "JetBrains Mono, monospace", size: 11 } },
+            grid: { color: "#1c1c21" },
+          },
           y: {
-            title: { display: true, text: "Output Throughput (tok/s)", color: "#94a3b8" },
-            ticks: { color: "#94a3b8" },
-            grid: { color: "rgba(148, 163, 184, 0.1)" },
+            title: {
+              display: true,
+              text: "Throughput (tok/s)",
+              color: "#71717a",
+              font: { family: "JetBrains Mono, monospace", size: 11 },
+            },
+            ticks: { color: "#a1a1aa", font: { family: "JetBrains Mono, monospace", size: 11 } },
+            grid: { color: "#1c1c21" },
             min: 0,
           },
         },
       },
     }),
-    [diff, dsA, dsB],
+    [diff, tagA, tagB],
   );
 
   const ttftChartConfig: ChartConfiguration = useMemo(
@@ -96,48 +120,73 @@ export function DiffView({ datasets }: DiffViewProps) {
         labels: diff.rows.map((r) => `C=${r.concurrency}`),
         datasets: [
           {
-            label: `Run A TTFT p95`,
+            label: `${tagA} TTFT p95`,
             data: diff.rows.map((r) => r.ttftP95A),
-            borderColor: "#38bdf8",
-            borderWidth: 2.5,
-            tension: 0.2,
+            borderColor: "#fafafa",
+            backgroundColor: "#fafafa",
+            pointStyle: "circle",
+            pointRadius: 4,
+            borderWidth: 2,
+            tension: 0.15,
           },
           {
-            label: `Run B TTFT p95`,
+            label: `${tagB} TTFT p95`,
             data: diff.rows.map((r) => r.ttftP95B),
-            borderColor: "#fbbf24",
-            borderWidth: 2.5,
-            tension: 0.2,
+            borderColor: "#ccff00",
+            backgroundColor: "#ccff00",
+            pointStyle: "circle",
+            pointRadius: 4,
+            borderWidth: 2,
+            tension: 0.15,
           },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: "#cbd5e1" } } },
+        plugins: {
+          legend: {
+            labels: {
+              color: "#a1a1aa",
+              usePointStyle: true,
+              pointStyle: "circle",
+              boxWidth: 8,
+              font: { family: "JetBrains Mono, monospace", size: 11 },
+            },
+          },
+        },
         scales: {
-          x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(148, 163, 184, 0.1)" } },
+          x: {
+            ticks: { color: "#a1a1aa", font: { family: "JetBrains Mono, monospace", size: 11 } },
+            grid: { color: "#1c1c21" },
+          },
           y: {
-            title: { display: true, text: "TTFT p95 (ms)", color: "#94a3b8" },
-            ticks: { color: "#94a3b8" },
-            grid: { color: "rgba(148, 163, 184, 0.1)" },
+            title: {
+              display: true,
+              text: "TTFT p95 (ms)",
+              color: "#71717a",
+              font: { family: "JetBrains Mono, monospace", size: 11 },
+            },
+            ticks: { color: "#a1a1aa", font: { family: "JetBrains Mono, monospace", size: 11 } },
+            grid: { color: "#1c1c21" },
             min: 0,
           },
         },
       },
     }),
-    [diff],
+    [diff, tagA, tagB],
   );
 
   return (
     <div className="stack-lg">
-      <section className="card">
-        <div className="card-header">
+      <section className="panel">
+        <div className="panel-header">
           <div>
-            <h2>Side-by-Side Run Diff (B minus A)</h2>
+            <div className="section-kicker">01 / SIDE-BY-SIDE DIFF (B MINUS A)</div>
+            <h2>Cross-Engine &amp; Cross-Precision Comparison</h2>
             <p className="muted">
-              Negative latency deltas mean Run B is faster; positive tok/s deltas mean Run B has
-              higher throughput.
+              Negative latency deltas = Run B faster; positive tok/s deltas = Run B higher
+              throughput.
             </p>
           </div>
           <div className="pill-row">
@@ -153,7 +202,7 @@ export function DiffView({ datasets }: DiffViewProps) {
             </button>
             <button
               type="button"
-              className="btn-ghost"
+              className="btn-volt"
               onClick={() => {
                 setIdA("vllm-3b-bf16-sweep");
                 setIdB("vllm-7b-fp8-sweep");
@@ -199,19 +248,35 @@ export function DiffView({ datasets }: DiffViewProps) {
         )}
       </section>
 
-      <div className="two-col">
-        <section className="card">
-          <h3>Throughput Comparison (tok/s)</h3>
+      <div className="two-col equal">
+        <section className="panel">
+          <div className="panel-header">
+            <div>
+              <div className="section-kicker">02 / THROUGHPUT DELTA</div>
+              <h3>Output tok/s Comparison</h3>
+            </div>
+          </div>
           <ChartCanvas config={tokChartConfig} height={300} ariaLabel="Throughput diff chart" />
         </section>
-        <section className="card">
-          <h3>TTFT p95 Comparison (ms)</h3>
+
+        <section className="panel">
+          <div className="panel-header">
+            <div>
+              <div className="section-kicker">03 / TAIL LATENCY DELTA</div>
+              <h3>TTFT p95 Comparison</h3>
+            </div>
+          </div>
           <ChartCanvas config={ttftChartConfig} height={300} ariaLabel="TTFT p95 diff chart" />
         </section>
       </div>
 
-      <section className="card">
-        <h3>Overlapping Concurrency Deltas (B − A)</h3>
+      <section className="panel">
+        <div className="panel-header">
+          <div>
+            <div className="section-kicker">04 / DELTA TABLE (B − A)</div>
+            <h3>Overlapping Concurrency Levels</h3>
+          </div>
+        </div>
         {diff.rows.length === 0 ? (
           <p className="muted">No overlapping concurrency levels between Run A and Run B.</p>
         ) : (
@@ -230,7 +295,7 @@ export function DiffView({ datasets }: DiffViewProps) {
               <tbody className="mono">
                 {diff.rows.map((r) => (
                   <tr key={r.concurrency}>
-                    <td>{r.concurrency}</td>
+                    <td>C={r.concurrency}</td>
                     <td className={(r.ttftP50Delta ?? 0) <= 0 ? "delta-good" : "delta-bad"}>
                       {fmtDelta(r.ttftP50Delta, r.ttftP50DeltaPct, "ms")}
                     </td>

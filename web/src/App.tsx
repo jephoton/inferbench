@@ -79,45 +79,66 @@ export function App() {
 
   return (
     <div className="shell">
+      <div className="ticker-strip mono">
+        <div className="ticker-items">
+          <span className="ticker-item">
+            GPU <strong>RTX 5000 ADA · 16 GB</strong>
+          </span>
+          <span className="ticker-item">
+            vLLM 3B C16 <strong>742.2 t/s</strong>
+          </span>
+          <span className="ticker-item">
+            LLAMA.CPP 3B C16 <strong>418.3 t/s</strong> <span className="crimson">-43.6%</span>
+          </span>
+          <span className="ticker-item">
+            vLLM 7B FP8 C16 <strong>548.2 t/s</strong>
+          </span>
+          <span className="ticker-item">
+            KV KNEE <span className="volt">C*=22 · 460.0 t/s</span>
+          </span>
+        </div>
+        <span>SCHEMA V1 · AC CONTROLLED</span>
+      </div>
+
       <header className="topbar">
         <div className="brand">
-          <span className="brand-dot" />
+          <span className="brand-mark mono">IB</span>
           <div>
-            <h1>InferBench Explorer</h1>
+            <h1>InferBench Terminal</h1>
             <p className="subtitle">
-              Reproducible LLM inference SLO knee finder, bottleneck classifier &amp; cross-engine
-              telemetry
+              Reproducible LLM inference SLO knee finder, causal bottleneck classifier &amp;
+              cross-engine diff
             </p>
           </div>
         </div>
 
         <div className="header-actions">
+          <button
+            type="button"
+            className="btn-volt"
+            onClick={() => setActiveTab("upload")}
+          >
+            + Drop JSON
+          </button>
           <a
             href="https://github.com/jephoton/inferbench"
             target="_blank"
             rel="noreferrer"
             className="btn-ghost"
           >
-            GitHub Repo ↗
+            GitHub ↗
           </a>
         </div>
       </header>
-
-      {indexMeta && (
-        <div className="env-banner mono">
-          <span>GPU: {indexMeta.gpu}</span>
-          <span>Env: {indexMeta.environment}</span>
-        </div>
-      )}
 
       <nav className="controls-bar">
         <div className="tabs" role="tablist">
           {(
             [
-              ["slo", "SLO Calculator & Knee"],
-              ["scaling", "Scaling & KV Pressure"],
-              ["diff", "Side-by-Side Diff"],
-              ["upload", "Drop JSON / Inspector"],
+              ["slo", "01 / SLO Knee"],
+              ["scaling", "02 / Scaling & KV"],
+              ["diff", "03 / Run Diff"],
+              ["upload", "04 / Drop JSON"],
             ] as Array<[TabId, string]>
           ).map(([id, label]) => (
             <button
@@ -134,7 +155,7 @@ export function App() {
         </div>
 
         {activeTab !== "diff" && datasets.length > 0 && (
-          <label className="dataset-picker">
+          <label className="dataset-picker mono">
             <span>Dataset</span>
             <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
               {datasets.map((d) => (
@@ -148,7 +169,7 @@ export function App() {
       </nav>
 
       <main className="content">
-        {loading && <div className="card">Loading controlled benchmark bundles...</div>}
+        {loading && <div className="panel mono">LOADING BENCHMARK BUNDLES...</div>}
         {loadError && <div className="callout warn">Error: {loadError}</div>}
 
         {!loading && !loadError && activeDataset && (
@@ -166,10 +187,8 @@ export function App() {
       </main>
 
       <footer className="footer">
-        <span>
-          InferBench · Built for Syntax Hacks 2026 · Static zero-backend explorer (React + Vite +
-          Chart.js)
-        </span>
+        <span>INFERBENCH · SYNTAX HACKS 2026 · {indexMeta?.environment ?? "STATIC EXPLORER"}</span>
+        <span>ZERO-BACKEND · REACT + VITE + CHART.JS</span>
       </footer>
     </div>
   );

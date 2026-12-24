@@ -10,41 +10,43 @@ interface SloCalculatorViewProps {
 
 const BOTTLENECK_META: Record<
   string,
-  { label: string; tone: "ok" | "warn" | "danger" | "info"; summary: string }
+  { label: string; tone: "ok" | "warn" | "danger"; summary: string }
 > = {
   none_within_limit: {
-    label: "None within tested limit",
+    label: "COMPLIANT WITHIN TESTED RANGE",
     tone: "ok",
     summary: "Every tested concurrency level stayed within all active latency and error SLOs.",
   },
   prefill_queueing: {
-    label: "Prefill Queueing / Compute Contention",
+    label: "PREFILL QUEUEING / COMPUTE CONTENTION",
     tone: "warn",
     summary: "TTFT p95 breached while decode latency stayed in bounds and KV cache had headroom.",
   },
   decode_bandwidth: {
-    label: "Decode Memory Bandwidth / Stall",
+    label: "DECODE BANDWIDTH / STALL",
     tone: "warn",
     summary: "Per-token decode latency breached SLO while initial prefill TTFT stayed within budget.",
   },
   kv_cache_saturation: {
-    label: "KV-Cache Saturation",
+    label: "KV-CACHE SATURATION",
     tone: "danger",
-    summary: "KV-cache fill crossed threshold (or triggered preemptions), capping sustainable concurrency.",
+    summary:
+      "KV-cache fill crossed threshold (or triggered preemptions), capping sustainable concurrency.",
   },
   mixed_saturation: {
-    label: "Mixed Prefill + Decode Saturation",
+    label: "MIXED PREFILL + DECODE SATURATION",
     tone: "danger",
-    summary: "Both TTFT and decode latency breached SLO simultaneously without confirmed KV exhaustion.",
+    summary:
+      "Both TTFT and decode latency breached SLO simultaneously without confirmed KV exhaustion.",
   },
   error_spike: {
-    label: "Error / Timeout Spike",
+    label: "ERROR / TIMEOUT SPIKE",
     tone: "danger",
     summary: "Request error rate exceeded max allowed SLO threshold.",
   },
   unknown: {
-    label: "Unclassified",
-    tone: "info",
+    label: "UNCLASSIFIED",
+    tone: "warn",
     summary: "SLO breached without matching a specific telemetry rule.",
   },
 };
@@ -124,7 +126,10 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
       allPts.push(pt);
       if (evalRes.maxPassing && step.concurrency === evalRes.maxPassing.concurrency) {
         kneePts.push(pt);
-      } else if (step.passed && (!evalRes.firstFailing || step.concurrency < evalRes.firstFailing.concurrency)) {
+      } else if (
+        step.passed &&
+        (!evalRes.firstFailing || step.concurrency < evalRes.firstFailing.concurrency)
+      ) {
         passPts.push(pt);
       } else {
         failPts.push(pt);
@@ -145,50 +150,54 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
       data: {
         datasets: [
           {
-            label: "Trajectory",
+            label: "Curve",
             data: allPts,
             showLine: true,
-            borderColor: "rgba(148, 163, 184, 0.35)",
-            borderWidth: 2,
+            borderColor: "#52525b",
+            borderWidth: 1.8,
             pointRadius: 0,
-            tension: 0.15,
+            tension: 0.12,
           },
           {
-            label: "SLO Passing",
+            label: "Passing",
             data: passPts,
-            backgroundColor: "#34d399",
-            borderColor: "#065f46",
-            pointRadius: 6,
-            pointHoverRadius: 8,
+            backgroundColor: "#e4e4e7",
+            borderColor: "#09090b",
+            borderWidth: 1.5,
+            pointStyle: "circle",
+            pointRadius: 5,
+            pointHoverRadius: 7,
           },
           {
-            label: evalRes.maxPassing ? `Knee C* = ${evalRes.maxPassing.concurrency}` : "Knee C*",
+            label: evalRes.maxPassing ? `Knee C*=${evalRes.maxPassing.concurrency}` : "Knee C*",
             data: kneePts,
-            backgroundColor: "#fbbf24",
-            borderColor: "#fef3c7",
+            backgroundColor: "#ccff00",
+            borderColor: "#09090b",
             borderWidth: 2,
-            pointStyle: "star",
-            pointRadius: 11,
-            pointHoverRadius: 13,
+            pointStyle: "circle",
+            pointRadius: 8,
+            pointHoverRadius: 10,
           },
           {
-            label: "SLO Failing",
+            label: "Failing",
             data: failPts,
-            backgroundColor: "#fb7185",
-            borderColor: "#881337",
-            pointRadius: 6,
-            pointHoverRadius: 8,
+            backgroundColor: "#f43f5e",
+            borderColor: "#09090b",
+            borderWidth: 1.5,
+            pointStyle: "circle",
+            pointRadius: 5.5,
+            pointHoverRadius: 7.5,
           },
           {
-            label: `Active SLO (${sloLineX}ms)`,
+            label: `SLO (${sloLineX}ms)`,
             data: [
               { x: sloLineX, y: 0 },
               { x: sloLineX, y: maxY },
             ],
             showLine: true,
-            borderColor: "#38bdf8",
-            borderDash: [6, 6],
-            borderWidth: 2,
+            borderColor: "#ccff00",
+            borderDash: [5, 5],
+            borderWidth: 1.5,
             pointRadius: 0,
           },
         ],
@@ -196,17 +205,28 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        animation: { duration: 120 },
+        animation: { duration: 100 },
         plugins: {
           legend: {
-            labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 12 } },
+            labels: {
+              color: "#a1a1aa",
+              usePointStyle: true,
+              pointStyle: "circle",
+              boxWidth: 8,
+              font: { family: "JetBrains Mono, monospace", size: 11 },
+            },
           },
           tooltip: {
+            backgroundColor: "#0e0e11",
+            borderColor: "#3f3f46",
+            borderWidth: 1,
+            titleFont: { family: "JetBrains Mono, monospace" },
+            bodyFont: { family: "JetBrains Mono, monospace" },
             callbacks: {
               label: (ctx) => {
                 const raw = ctx.raw as { x: number; y: number; c?: number };
                 if (raw.c !== undefined) {
-                  return `C=${raw.c}: ${raw.y.toFixed(1)} tok/s @ ${raw.x.toFixed(1)}ms`;
+                  return `C=${raw.c} · ${raw.y.toFixed(1)} tok/s @ ${raw.x.toFixed(1)}ms`;
                 }
                 return `${ctx.dataset.label}`;
               },
@@ -215,15 +235,25 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
         },
         scales: {
           x: {
-            title: { display: true, text: xLabel, color: "#94a3b8" },
-            ticks: { color: "#94a3b8" },
-            grid: { color: "rgba(148, 163, 184, 0.1)" },
+            title: {
+              display: true,
+              text: xLabel,
+              color: "#71717a",
+              font: { family: "JetBrains Mono, monospace", size: 11 },
+            },
+            ticks: { color: "#a1a1aa", font: { family: "JetBrains Mono, monospace", size: 11 } },
+            grid: { color: "#1c1c21" },
             min: 0,
           },
           y: {
-            title: { display: true, text: "Output Throughput (tok/s)", color: "#94a3b8" },
-            ticks: { color: "#94a3b8" },
-            grid: { color: "rgba(148, 163, 184, 0.1)" },
+            title: {
+              display: true,
+              text: "Throughput (tok/s)",
+              color: "#71717a",
+              font: { family: "JetBrains Mono, monospace", size: 11 },
+            },
+            ticks: { color: "#a1a1aa", font: { family: "JetBrains Mono, monospace", size: 11 } },
+            grid: { color: "#1c1c21" },
             min: 0,
           },
         },
@@ -235,14 +265,88 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
 
   return (
     <div className="stack-lg">
-      <section className="card">
-        <div className="card-header">
+      {/* Hero Active Knee Band */}
+      <section className="hero-band">
+        <div className="hero-top">
           <div>
-            <h2>Interactive SLO Calculator</h2>
-            <p className="muted">
-              Drag thresholds to recompute max compliant concurrency <code>C*</code> and causal
-              bottleneck diagnosis live (ADR 0004 rule tree).
-            </p>
+            <div className="section-kicker">
+              ACTIVE KNEE CAPACITY · {dataset.entry.backend.toUpperCase()} / {dataset.entry.model_id}
+            </div>
+            <div className={evalRes.maxPassing ? "hero-number mono" : "hero-number failed mono"}>
+              {evalRes.maxPassing
+                ? fmt(evalRes.maxPassing.summary.output_tok_per_s, 1)
+                : "0.0"}
+              <span className="hero-unit">
+                {evalRes.maxPassing
+                  ? `tok/s @ C* = ${evalRes.maxPassing.concurrency} (${fmt(evalRes.maxPassing.summary.req_per_s, 2)} req/s)`
+                  : "tok/s (C = 1 fails SLO)"}
+              </span>
+            </div>
+          </div>
+          <div className={`bottleneck-pill tone-${meta.tone}`}>
+            BOTTLENECK: {evalRes.diagnosis.primary_bottleneck}
+          </div>
+        </div>
+
+        <div className="metric-matrix mono">
+          <div className="metric-cell">
+            <span className="metric-label">MAX COMPLIANT C*</span>
+            <strong className="metric-val">
+              {evalRes.maxPassing ? `C = ${evalRes.maxPassing.concurrency}` : "NONE"}
+            </strong>
+            <span className="metric-sub">
+              {evalRes.firstFailing
+                ? `FAIL @ C = ${evalRes.firstFailing.concurrency}`
+                : "ALL STEPS PASS"}
+            </span>
+          </div>
+          <div className="metric-cell">
+            <span className="metric-label">LATENCY @ C*</span>
+            <strong className="metric-val">
+              {evalRes.maxPassing
+                ? `${fmt(evalRes.maxPassing.summary.ttft_p95_ms, 1, "ms")} / ${fmt(
+                    decodeMetric === "tpot"
+                      ? evalRes.maxPassing.summary.tpot_p95_ms
+                      : evalRes.maxPassing.summary.itl_p95_ms,
+                    1,
+                    "ms",
+                  )}`
+                : "n/a"}
+            </strong>
+            <span className="metric-sub">
+              TTFT p95 / {decodeMetric.toUpperCase()} p95
+            </span>
+          </div>
+          <div className="metric-cell">
+            <span className="metric-label">KV FILL @ C_FAIL</span>
+            <strong className="metric-val">
+              {evalRes.firstFailing?.summary.peak_kv_cache_perc !== null &&
+              evalRes.firstFailing?.summary.peak_kv_cache_perc !== undefined
+                ? `${(evalRes.firstFailing.summary.peak_kv_cache_perc * 100).toFixed(2)}%`
+                : "n/a"}
+            </strong>
+            <span className="metric-sub">THRESHOLD {kvThresholdPct}%</span>
+          </div>
+          <div className="metric-cell">
+            <span className="metric-label">DIAGNOSIS CLASS</span>
+            <strong className="metric-val" style={{ fontSize: "0.86rem" }}>
+              {meta.label}
+            </strong>
+            <span className="metric-sub">
+              {evalRes.diagnosis.telemetry_limitations.length > 0
+                ? "PARTIAL TELEMETRY"
+                : "FULL TELEMETRY"}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Interactive SLO Controls */}
+      <section className="panel">
+        <div className="panel-header">
+          <div>
+            <div className="section-kicker">01 / LIVE SLO CONSTRAINTS (ADR 0004)</div>
+            <h2>Adjust SLO thresholds to recompute C* and root cause</h2>
           </div>
           <div className="pill-row">
             <button
@@ -255,7 +359,7 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
                 setDecodeMetric("itl");
               }}
             >
-              Strict Chat (250 / 35ms)
+              Strict (250/35ms)
             </button>
             <button
               type="button"
@@ -267,12 +371,12 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
                 setDecodeMetric("itl");
               }}
             >
-              Balanced (500 / 50ms)
+              Balanced (500/50ms)
             </button>
             {recordedSlo && (
               <button
                 type="button"
-                className="btn-accent"
+                className="btn-volt"
                 onClick={() => {
                   setTtftSlo(recordedSlo.targets.ttft_p95_ms ?? 250);
                   setDecodeSlo(recordedSlo.targets.itl_p95_ms ?? 35);
@@ -281,7 +385,7 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
                   setKvThresholdPct(85);
                 }}
               >
-                Reset to CLI SLOs
+                Reset CLI SLOs
               </button>
             )}
           </div>
@@ -289,9 +393,9 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
 
         <div className="slider-grid">
           <label className="slider-field">
-            <div className="slider-top">
-              <span>TTFT p95 SLO</span>
-              <strong className="mono">{ttftSlo} ms</strong>
+            <div className="slider-top mono">
+              <span>TTFT p95</span>
+              <strong>{ttftSlo} ms</strong>
             </div>
             <input
               type="range"
@@ -304,9 +408,9 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
           </label>
 
           <label className="slider-field">
-            <div className="slider-top">
-              <span>{decodeMetric === "tpot" ? "TPOT" : "ITL"} p95 SLO</span>
-              <strong className="mono">{decodeSlo} ms</strong>
+            <div className="slider-top mono">
+              <span>{decodeMetric === "tpot" ? "TPOT" : "ITL"} p95</span>
+              <strong>{decodeSlo} ms</strong>
             </div>
             <input
               type="range"
@@ -319,9 +423,9 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
           </label>
 
           <label className="slider-field">
-            <div className="slider-top">
-              <span>KV Saturation Rule</span>
-              <strong className="mono">{kvThresholdPct}%</strong>
+            <div className="slider-top mono">
+              <span>KV Limit</span>
+              <strong>{kvThresholdPct}%</strong>
             </div>
             <input
               type="range"
@@ -334,9 +438,9 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
           </label>
 
           <div className="slider-field">
-            <div className="slider-top">
-              <span>Decode Metric &amp; Max Error</span>
-              <strong className="mono">
+            <div className="slider-top mono">
+              <span>Decode / Err</span>
+              <strong>
                 {decodeMetric.toUpperCase()} · {maxErrPct}%
               </strong>
             </div>
@@ -346,14 +450,14 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
                 className={decodeMetric === "itl" ? "btn-seg active" : "btn-seg"}
                 onClick={() => setDecodeMetric("itl")}
               >
-                ITL p95
+                ITL
               </button>
               <button
                 type="button"
                 className={decodeMetric === "tpot" ? "btn-seg active" : "btn-seg"}
                 onClick={() => setDecodeMetric("tpot")}
               >
-                TPOT p95
+                TPOT
               </button>
               <select
                 aria-label="Max Error Rate"
@@ -369,77 +473,24 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
         </div>
       </section>
 
-      <section className="kpi-grid">
-        <div className="kpi-card">
-          <span className="kpi-label">Max Compliant Concurrency (C*)</span>
-          <strong className="kpi-value mono">
-            {evalRes.maxPassing ? `C = ${evalRes.maxPassing.concurrency}` : "None (C=1 fails)"}
-          </strong>
-          <span className="kpi-sub">
-            {evalRes.firstFailing
-              ? `First failing step: C = ${evalRes.firstFailing.concurrency}`
-              : "All tested levels pass"}
-          </span>
-        </div>
-
-        <div className="kpi-card">
-          <span className="kpi-label">Peak Compliant Throughput</span>
-          <strong className="kpi-value mono">
-            {evalRes.maxPassing
-              ? `${fmt(evalRes.maxPassing.summary.output_tok_per_s, 1)} tok/s`
-              : "0.0 tok/s"}
-          </strong>
-          <span className="kpi-sub">
-            {evalRes.maxPassing
-              ? `${fmt(evalRes.maxPassing.summary.req_per_s, 2)} req/s at C*`
-              : "Loosen SLOs to find capacity"}
-          </span>
-        </div>
-
-        <div className="kpi-card">
-          <span className="kpi-label">Latency at C*</span>
-          <strong className="kpi-value mono">
-            {evalRes.maxPassing
-              ? `${fmt(evalRes.maxPassing.summary.ttft_p95_ms, 1, "ms")} / ${fmt(
-                  decodeMetric === "tpot"
-                    ? evalRes.maxPassing.summary.tpot_p95_ms
-                    : evalRes.maxPassing.summary.itl_p95_ms,
-                  1,
-                  "ms",
-                )}`
-              : "n/a"}
-          </strong>
-          <span className="kpi-sub">
-            TTFT p95 / {decodeMetric.toUpperCase()} p95
-          </span>
-        </div>
-
-        <div className={`kpi-card tone-${meta.tone}`}>
-          <span className="kpi-label">Diagnosed Bottleneck</span>
-          <strong className="kpi-value mono">{evalRes.diagnosis.primary_bottleneck}</strong>
-          <span className="kpi-sub">{meta.label}</span>
-        </div>
-      </section>
-
       {recordedSlo && (
-        <div className="callout info">
-          <strong>Recorded CLI Verdict ({recordedSlo.run_id}):</strong>{" "}
-          <code>C* = {recordedSlo.max_passing_concurrency ?? "none"}</code>,{" "}
-          <code>C_fail = {recordedSlo.first_failing_concurrency ?? "none"}</code>,{" "}
-          <code>{fmt(recordedSlo.peak_passing_tok_per_s, 1)} tok/s</code>, bottleneck{" "}
-          <code>{recordedSlo.diagnosis.primary_bottleneck}</code> at CLI SLOs (TTFT{" "}
-          {recordedSlo.targets.ttft_p95_ms}ms / {recordedSlo.targets.decode_metric.toUpperCase()}{" "}
-          {recordedSlo.targets.itl_p95_ms}ms). Reading <code>slo_result.json</code>{" "}
-          <code>probes</code> directly to avoid pooled retry blending.
+        <div className="callout info mono">
+          <strong>CLI VERDICT ({recordedSlo.run_id}):</strong> C*=
+          {recordedSlo.max_passing_concurrency ?? "none"} · C_fail=
+          {recordedSlo.first_failing_concurrency ?? "none"} ·{" "}
+          {fmt(recordedSlo.peak_passing_tok_per_s, 1)} tok/s ·{" "}
+          <code>{recordedSlo.diagnosis.primary_bottleneck}</code> (reading{" "}
+          <code>slo_result.json</code> probes directly).
         </div>
       )}
 
+      {/* Pareto Chart + Causal Evidence */}
       <div className="two-col">
-        <section className="card">
-          <div className="card-header">
+        <section className="panel">
+          <div className="panel-header">
             <div>
-              <h3>Throughput vs. Latency Pareto Frontier</h3>
-              <p className="muted">Gold star marks maximum SLO-compliant concurrency C*.</p>
+              <div className="section-kicker">02 / PARETO FRONTIER</div>
+              <h3>Throughput vs. Tail Latency</h3>
             </div>
             <div className="inline-controls">
               <button
@@ -447,41 +498,46 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
                 className={paretoAxis === "ttft" ? "btn-seg active" : "btn-seg"}
                 onClick={() => setParetoAxis("ttft")}
               >
-                X: TTFT p95
+                TTFT p95
               </button>
               <button
                 type="button"
                 className={paretoAxis === "decode" ? "btn-seg active" : "btn-seg"}
                 onClick={() => setParetoAxis("decode")}
               >
-                X: {decodeMetric.toUpperCase()} p95
+                {decodeMetric.toUpperCase()} p95
               </button>
             </div>
           </div>
           <ChartCanvas
             config={paretoConfig}
-            height={330}
+            height={320}
             ariaLabel="Throughput versus latency Pareto scatter plot"
           />
         </section>
 
-        <section className="card">
-          <h3>Bottleneck Evidence</h3>
-          <p className="muted">{meta.summary}</p>
-          {evalRes.diagnosis.contributing_factors.length > 0 && (
-            <div className="pill-row" style={{ marginBottom: 12 }}>
+        <section className="panel">
+          <div className="panel-header">
+            <div>
+              <div className="section-kicker">03 / CAUSAL EVIDENCE</div>
+              <h3>Bottleneck Breakdown</h3>
+            </div>
+            <div className="pill-row">
               {evalRes.diagnosis.contributing_factors.map((f) => (
                 <span key={f} className="badge">
                   {f}
                 </span>
               ))}
             </div>
-          )}
+          </div>
+          <p className="muted" style={{ marginBottom: 12 }}>
+            {meta.summary}
+          </p>
 
           {evalRes.firstFailing ? (
             <dl className="evidence-list mono">
               <div>
-                <dt>Failing C_fail</dt>
+                <dt>C_fail</dt>
                 <dd>{evalRes.firstFailing.concurrency}</dd>
               </div>
               <div>
@@ -521,13 +577,13 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
               </div>
             </dl>
           ) : (
-            <p className="muted" style={{ marginTop: 12 }}>
+            <p className="muted">
               Tighten the TTFT or decode slider above to locate a knee on this dataset.
             </p>
           )}
 
           {evalRes.diagnosis.telemetry_limitations.length > 0 && (
-            <div className="callout warn" style={{ marginTop: 14 }}>
+            <div className="callout warn" style={{ marginTop: 12 }}>
               <strong>Telemetry limitations (graceful degradation):</strong>
               <ul>
                 {evalRes.diagnosis.telemetry_limitations.map((lim) => (
@@ -539,22 +595,28 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
         </section>
       </div>
 
-      <section className="card">
-        <h3>Per-Concurrency SLO Evaluation</h3>
+      {/* High-density step table with inline KV sparkbars */}
+      <section className="panel">
+        <div className="panel-header">
+          <div>
+            <div className="section-kicker">04 / STEP TELEMETRY MATRIX</div>
+            <h3>Per-Concurrency Evaluation</h3>
+          </div>
+        </div>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>C</th>
                 <th>N</th>
-                <th>Status</th>
+                <th>State</th>
                 <th>TTFT p50</th>
                 <th>TTFT p95</th>
                 <th>ITL p95</th>
                 <th>TPOT p95</th>
                 <th>tok/s</th>
                 <th>req/s</th>
-                <th>KV% Peak</th>
+                <th>KV Fill</th>
                 <th>VRAM MiB</th>
               </tr>
             </thead>
@@ -562,16 +624,28 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
               {evalRes.steps.map((st) => {
                 const s = st.summary;
                 const isKnee = evalRes.maxPassing?.concurrency === st.concurrency;
+                const kvPct =
+                  s.peak_kv_cache_perc !== null ? s.peak_kv_cache_perc * 100 : null;
+                const fillClass =
+                  kvPct !== null && kvPct >= kvThresholdPct
+                    ? "spark-fill hot"
+                    : isKnee
+                      ? "spark-fill knee"
+                      : "spark-fill";
                 return (
                   <tr key={st.concurrency} className={isKnee ? "row-knee" : ""}>
-                    <td>
-                      {st.concurrency} {isKnee ? "★" : ""}
-                    </td>
+                    <td>C={st.concurrency}</td>
                     <td>{s.total_requests}</td>
                     <td>
-                      <span className={st.passed ? "status-pass" : "status-fail"}>
-                        {st.passed ? "PASS" : `FAIL (${st.violated_slos.join(", ")})`}
-                      </span>
+                      {isKnee ? (
+                        <span className="status-knee">KNEE C*</span>
+                      ) : st.passed ? (
+                        <span className="status-pass">PASS</span>
+                      ) : (
+                        <span className="status-fail">
+                          FAIL ({st.violated_slos.join(", ")})
+                        </span>
+                      )}
                     </td>
                     <td>{fmt(s.ttft_p50_ms, 1, "ms")}</td>
                     <td>{fmt(s.ttft_p95_ms, 1, "ms")}</td>
@@ -580,9 +654,19 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
                     <td>{fmt(s.output_tok_per_s, 1)}</td>
                     <td>{fmt(s.req_per_s, 2)}</td>
                     <td>
-                      {s.peak_kv_cache_perc !== null
-                        ? `${(s.peak_kv_cache_perc * 100).toFixed(2)}%`
-                        : "n/a"}
+                      {kvPct !== null ? (
+                        <span className="spark-cell">
+                          <span className="spark-track">
+                            <span
+                              className={fillClass}
+                              style={{ width: `${Math.min(100, Math.max(2, kvPct))}%` }}
+                            />
+                          </span>
+                          <span>{kvPct.toFixed(1)}%</span>
+                        </span>
+                      ) : (
+                        "n/a"
+                      )}
                     </td>
                     <td>{s.peak_vram_used_mib ?? "n/a"}</td>
                   </tr>
