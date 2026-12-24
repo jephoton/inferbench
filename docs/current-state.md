@@ -1,7 +1,7 @@
 # Current state
 
 - **Scoping level:** `guided`
-- **Active issue:** [#13 — Option C: Automated SLO Knee Finder and Bottleneck Classifier](https://github.com/jephoton/inferbench/issues/13) (M2 end-of-milestone)
+- **Active issue:** [#17 — Controlled AC-powered benchmark campaign and live KV / llama.cpp SLO verification](https://github.com/jephoton/inferbench/issues/17) (M3)
 - **Project board:** [InferBench](https://github.com/users/jephoton/projects/1)
 - **Active decision records:**
   - [ADR 0001 — Starter model and precision](decisions/0001-starter-model.md) (Accepted)
@@ -95,7 +95,7 @@ HF_HUB_DISABLE_XET=1 "$HOME/.venvs/syntaxhacks-vllm/bin/python" -c \
 LD_LIBRARY_PATH="$HOME/.local/llama-cpp:${LD_LIBRARY_PATH:-}" "$HOME/.local/llama-cpp/llama-server" \
   -m "$HOME/.cache/gguf/Qwen2.5-3B-Instruct-f16.gguf" \
   --alias "Qwen/Qwen2.5-3B-Instruct" \
-  --host 127.0.0.1 --port 8081 -ngl 99 -c 16384 -np 4 --metrics
+  --host 127.0.0.1 --port 8081 -ngl 99 -c 32768 -np 16 --no-cache-prompt --metrics
 ```
 
 ### Run a concurrency sweep against `llama-server`
@@ -136,12 +136,16 @@ LD_LIBRARY_PATH="$HOME/.local/llama-cpp:${LD_LIBRARY_PATH:-}" "$HOME/.local/llam
   - `#5` ([PR #8](https://github.com/jephoton/inferbench/pull/8)): deterministic seeded workload generator (`src/inferbench/workload.py`) and append-only `RunStore` (`src/inferbench/storage/run_store.py`, `schema_version=1`).
   - `#6` ([PR #9](https://github.com/jephoton/inferbench/pull/9)): ADR 0003 accepted; SSE stream parser and closed-loop concurrency sweep runner (`src/inferbench/harness/`).
   - `#7` ([PR #10](https://github.com/jephoton/inferbench/pull/10)): `TelemetryLoop`, summary metrics, `inferbench run` CLI, and live WSL2 smoke sweep (`Qwen/Qwen2.5-3B-Instruct`, BF16, `C = 1, 2, 4`, `0` errors, `0.0` prefix-cache hits delta, `0` batched chunks, linear KV% `0.10% -> 0.20% -> 0.40%`).
-- **M2 ready for end-of-milestone review ([Milestone #3](https://github.com/jephoton/inferbench/milestone/3)):**
+- **M2 complete ([Milestone #3](https://github.com/jephoton/inferbench/milestone/3)):**
   - `#11` ([PR #14](https://github.com/jephoton/inferbench/pull/14)): derived `TPOT p50/p95`, data-quality warnings, rebuildable `inferbench report` (`summary.json` + Markdown), and `inferbench diff` with workload-mismatch warnings.
   - `#12` ([PR #15](https://github.com/jephoton/inferbench/pull/15)): `LlamaCppAdapter` (`--backend llama-cpp`) plugged into `inferbench` with zero changes to `harness/` or `telemetry/loop.py`, live-verified against `llama-server b13656` (`Qwen2.5-3B-Instruct-f16.gguf`) and diffed against vLLM.
-  - `#13` implemented and live-verified: accepted ADR 0004 (`docs/decisions/0004-slo-knee-finder.md`), added `peak_waiting_requests` and `preemptions_delta` to `ConcurrencySummary`, exposed `run_warmup`/`run_concurrency_step` in `runner.py`, implemented galloping SLO search + causal bottleneck classifier (`src/inferbench/slo.py`) and `inferbench find-slo` CLI (`59` unit tests + `ruff` passing). Live WSL2 vLLM verification (`Qwen/Qwen2.5-3B-Instruct`, BF16, `prompt_words=128`, `max_tokens=64`, SLO `TTFT p95 <= 250ms` & `ITL p95 <= 35ms`, `max_concurrency=16`) converged in 8 probes (`1, 2, 4, 8, 16, 12, 10, 11`) to `C* = 11` (`555.8 tok/s`, `8.68 req/s`), `C_fail = 12` (`TTFT p95 = 264.4ms`, `ITL p95 = 20.4ms`, `KV% = 1.61%`, `0` errors), diagnosed `prefill_queueing`, wrote atomic `slo_result.json` + `summary.json`, and rebuilt cleanly via `inferbench report`.
-  - Refreshed `docs/architecture.md` with `Mx-y` milestone-slice labels across the full M0–M2 pipeline.
-- **Next step:** End-of-milestone M2 sprint review on `#13`, close `#13` and Milestone M2, then scope M3 (Option A static interactive web explorer Live Link + controlled AC-powered benchmark campaign + Nebius runbook).
+  - `#13` ([PR #16](https://github.com/jephoton/inferbench/pull/16)): accepted ADR 0004 (`docs/decisions/0004-slo-knee-finder.md`), added `peak_waiting_requests` and `preemptions_delta` to `ConcurrencySummary`, exposed `run_warmup`/`run_concurrency_step` in `runner.py`, implemented galloping SLO search + causal bottleneck classifier (`src/inferbench/slo.py`) and `inferbench find-slo` CLI, and refreshed `docs/architecture.md` with `Mx-y` milestone-slice labels.
+- **M3 in progress ([Milestone #4](https://github.com/jephoton/inferbench/milestone/4)):**
+  - `#17` implemented and verified: ran controlled AC-powered benchmark campaign on RTX 5000 Ada (6 runs exported cleanly to `benchmarks/` with `benchmarks/index.json` and automated validation test `tests/test_benchmarks_bundle.py`, `60` unit tests + `ruff` passing):
+    - **vLLM 3B BF16 vs. `llama.cpp` 3B F16** (`C=1..16`, `16` req/step, `128` prompt words, `64` max tokens, `--no-cache-prompt`, `0` prefix-cache hits, `0` errors): vLLM reached `742.2 tok/s` (`289.5ms` TTFT p95, `19.9ms` ITL p95, `13,868 MiB` VRAM) vs. `llama.cpp` at `418.3 tok/s` (`781.9ms` TTFT p95, `29.5ms` ITL p95, `7,428 MiB` VRAM).
+    - **vLLM 3B BF16 vs. 7B FP8** (identical workload): 7B FP8 reached `548.2 tok/s` (`474.8ms` TTFT p95, `26.3ms` ITL p95, `5.56%` KV) vs. 3B BF16 `742.2 tok/s` (`-26.1%` throughput for a 2.3x larger model).
+    - **Live `find-slo` verification across 3 distinct bottleneck regimes:** vLLM 3B BF16 (`C* = 11`, `551.7 tok/s`, `prefill_queueing`), `llama.cpp` 3B F16 (`C* = 4`, `186.5 tok/s`, `decode_bandwidth` + `telemetry_limitations`), and vLLM 7B FP8 long-prompt (`--gpu-memory-utilization 0.70`, `900` prompt words, `C* = 22`, `C_fail = 23` at `92.62%` KV / `96.64%` at `C=24`, `kv_cache_saturation`).
+- **Next step:** Review and merge `#17`, then start [#18](https://github.com/jephoton/inferbench/issues/18) (`learning`: Option A Static Interactive Benchmark Explorer Live Link, README, and Nebius runbook).
 
 ## Known risks and open questions
 
