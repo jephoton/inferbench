@@ -13,6 +13,7 @@ export interface SeriesEvaluationResult {
   steps: SloStepEvaluation[];
   maxPassing: SloStepEvaluation | null;
   firstFailing: SloStepEvaluation | null;
+  untestedGap: [number, number] | null;
   diagnosis: BottleneckDiagnosis;
 }
 
@@ -249,6 +250,13 @@ export function evaluateSeriesAgainstSlo(
     }
   }
 
+  const untestedGap: [number, number] | null =
+    maxPassing !== null &&
+    firstFailing !== null &&
+    firstFailing.concurrency - maxPassing.concurrency > 1
+      ? [maxPassing.concurrency + 1, firstFailing.concurrency - 1]
+      : null;
+
   const diagnosis = classifyBottleneck(
     firstFailing,
     maxPassing,
@@ -256,7 +264,7 @@ export function evaluateSeriesAgainstSlo(
     kvSaturationThreshold,
   );
 
-  return { steps, maxPassing, firstFailing, diagnosis };
+  return { steps, maxPassing, firstFailing, untestedGap, diagnosis };
 }
 
 function deltaPair(a: number | null, b: number | null): [number | null, number | null] {
@@ -334,10 +342,17 @@ export function computeRunDiff(
   return { rows, onlyInA, onlyInB, warnings };
 }
 
+export const SUPPORTED_SCHEMA_VERSION = 1;
+
 export function parseUploadedJson(filename: string, rawText: string): LoadedDataset {
   const parsed = JSON.parse(rawText) as Record<string, unknown>;
   if (typeof parsed !== "object" || parsed === null) {
     throw new Error("Expected a JSON object");
+  }
+  if (parsed.schema_version !== SUPPORTED_SCHEMA_VERSION) {
+    throw new Error(
+      `Unsupported or missing schema_version (${String(parsed.schema_version)}); expected schema_version=${SUPPORTED_SCHEMA_VERSION}.`,
+    );
   }
 
   // Detect slo_result.json

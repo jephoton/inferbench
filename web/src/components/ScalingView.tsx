@@ -89,7 +89,7 @@ export function ScalingView({ dataset }: ScalingViewProps) {
             title: {
               display: true,
               text: "Latency (ms)",
-              color: "#71717a",
+              color: "#9ca3af",
               font: { family: "JetBrains Mono, monospace", size: 11 },
             },
             ticks: { color: "#a1a1aa", font: { family: "JetBrains Mono, monospace", size: 11 } },

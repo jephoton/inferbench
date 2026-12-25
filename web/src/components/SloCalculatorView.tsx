@@ -170,7 +170,11 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
             pointHoverRadius: 7,
           },
           {
-            label: evalRes.maxPassing ? `Knee C*=${evalRes.maxPassing.concurrency}` : "Knee C*",
+            label: evalRes.maxPassing
+              ? evalRes.untestedGap
+                ? `Knee C*≥${evalRes.maxPassing.concurrency}`
+                : `Knee C*=${evalRes.maxPassing.concurrency}`
+              : "Knee C*",
             data: kneePts,
             backgroundColor: "#ccff00",
             borderColor: "#09090b",
@@ -239,7 +243,7 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
             title: {
               display: true,
               text: xLabel,
-              color: "#71717a",
+              color: "#9ca3af",
               font: { family: "JetBrains Mono, monospace", size: 11 },
             },
             ticks: { color: "#a1a1aa", font: { family: "JetBrains Mono, monospace", size: 11 } },
@@ -250,7 +254,7 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
             title: {
               display: true,
               text: "Throughput (tok/s)",
-              color: "#71717a",
+              color: "#9ca3af",
               font: { family: "JetBrains Mono, monospace", size: 11 },
             },
             ticks: { color: "#a1a1aa", font: { family: "JetBrains Mono, monospace", size: 11 } },
@@ -272,7 +276,9 @@ export function SloCalculatorView({ dataset }: SloCalculatorViewProps) {
               {evalRes.maxPassing ? fmt(evalRes.maxPassing.summary.output_tok_per_s, 1) : "0.0"}
               <span className="hero-unit">
                 {evalRes.maxPassing
-                  ? `tok/s @ C* = ${evalRes.maxPassing.concurrency}`
+                  ? evalRes.untestedGap
+                    ? `tok/s @ C* ≥ ${evalRes.maxPassing.concurrency} (C=${evalRes.untestedGap[0]}–${evalRes.untestedGap[1]} untested)`
+                    : `tok/s @ C* = ${evalRes.maxPassing.concurrency}`
                   : "tok/s (C=1 fails)"}
               </span>
             </div>

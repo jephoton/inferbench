@@ -100,7 +100,7 @@ export function DiffView({ datasets }: DiffViewProps) {
             title: {
               display: true,
               text: "Throughput (tok/s)",
-              color: "#71717a",
+              color: "#9ca3af",
               font: { family: "JetBrains Mono, monospace", size: 11 },
             },
             ticks: { color: "#a1a1aa", font: { family: "JetBrains Mono, monospace", size: 11 } },
@@ -164,7 +164,7 @@ export function DiffView({ datasets }: DiffViewProps) {
             title: {
               display: true,
               text: "TTFT p95 (ms)",
-              color: "#71717a",
+              color: "#9ca3af",
               font: { family: "JetBrains Mono, monospace", size: 11 },
             },
             ticks: { color: "#a1a1aa", font: { family: "JetBrains Mono, monospace", size: 11 } },

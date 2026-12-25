@@ -6,8 +6,8 @@
   --border: #27272a;
   --border-strong: #3f3f46;
   --text: #fafafa;
-  --text-secondary: #a1a1aa;
-  --muted: #71717a;
+  --text-secondary: #d4d4d8;
+  --muted: #9ca3af;
   --volt: #ccff00;
   --volt-dim: rgba(204, 255, 0, 0.1);
   --volt-border: rgba(204, 255, 0, 0.45);
@@ -161,7 +161,8 @@ select {
   font-family: "JetBrains Mono", monospace;
   font-size: 0.74rem;
   outline: none;
-  max-width: 320px;
+  max-width: min(320px, 100%);
+  min-width: 0;
 }
 
 select:focus {
@@ -198,6 +199,7 @@ select:focus {
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 14px 16px;
+  min-width: 0;
 }
 
 .panel-header {
@@ -446,7 +448,7 @@ select:focus {
 
 .two-col {
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -457,13 +459,21 @@ select:focus {
 @media (max-width: 920px) {
   .two-col,
   .two-col.equal {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .shell {
+    padding: 0 12px 32px;
   }
 }
 
 .chart-box {
   position: relative;
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .badge {

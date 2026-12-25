@@ -36,14 +36,20 @@ export function App() {
           idx.runs.map(async (entry) => {
             const [summary, sloResult] = await Promise.all([
               entry.summary_path
-                ? fetch(`./benchmarks/${entry.summary_path}`).then((r) =>
-                    r.ok ? (r.json() as Promise<SummaryReport>) : null,
-                  )
+                ? fetch(`./benchmarks/${entry.summary_path}`).then((r) => {
+                    if (!r.ok) {
+                      throw new Error(`HTTP ${r.status} fetching benchmarks/${entry.summary_path}`);
+                    }
+                    return r.json() as Promise<SummaryReport>;
+                  })
                 : Promise.resolve(null),
               entry.slo_result_path
-                ? fetch(`./benchmarks/${entry.slo_result_path}`).then((r) =>
-                    r.ok ? (r.json() as Promise<SloSearchResult>) : null,
-                  )
+                ? fetch(`./benchmarks/${entry.slo_result_path}`).then((r) => {
+                    if (!r.ok) {
+                      throw new Error(`HTTP ${r.status} fetching benchmarks/${entry.slo_result_path}`);
+                    }
+                    return r.json() as Promise<SloSearchResult>;
+                  })
                 : Promise.resolve(null),
             ]);
             return { entry, summary, sloResult };
@@ -76,7 +82,7 @@ export function App() {
     try {
       const text = await file.text();
       const loaded = parseUploadedJson(file.name, text);
-      setDatasets((prev) => [loaded, ...prev]);
+      setDatasets((prev) => [loaded, ...prev.filter((d) => d.entry.id !== loaded.entry.id)]);
       setSelectedId(loaded.entry.id);
       setActiveTab("slo");
       setUploadNotice({
@@ -93,20 +99,27 @@ export function App() {
 
   useEffect(() => {
     let depth = 0;
+    const isFileDrag = (e: DragEvent): boolean =>
+      Array.from(e.dataTransfer?.types ?? []).includes("Files");
+
     const onDragEnter = (e: DragEvent) => {
+      if (!isFileDrag(e)) return;
       e.preventDefault();
       depth += 1;
       setDraggingOver(true);
     };
     const onDragOver = (e: DragEvent) => {
+      if (!isFileDrag(e)) return;
       e.preventDefault();
     };
     const onDragLeave = (e: DragEvent) => {
+      if (!isFileDrag(e)) return;
       e.preventDefault();
       depth = Math.max(0, depth - 1);
       if (depth === 0) setDraggingOver(false);
     };
     const onDrop = (e: DragEvent) => {
+      if (!isFileDrag(e)) return;
       e.preventDefault();
       depth = 0;
       setDraggingOver(false);
