@@ -1,7 +1,7 @@
 # Current state
 
 - **Scoping level:** `guided`
-- **Active issue:** [#18 — Option A: Static Interactive Benchmark Explorer (Live Link), README, and Nebius runbook](https://github.com/jephoton/inferbench/issues/18) (M3)
+- **Active issue:** None — Milestones M0–M3 complete (Syntax Hacks submission ready; Live Link: https://jephoton.github.io/inferbench/)
 - **Project board:** [InferBench](https://github.com/users/jephoton/projects/1)
 - **Active decision records:**
   - [ADR 0001 — Starter model and precision](decisions/0001-starter-model.md) (Accepted)
@@ -140,13 +140,14 @@ LD_LIBRARY_PATH="$HOME/.local/llama-cpp:${LD_LIBRARY_PATH:-}" "$HOME/.local/llam
   - `#11` ([PR #14](https://github.com/jephoton/inferbench/pull/14)): derived `TPOT p50/p95`, data-quality warnings, rebuildable `inferbench report` (`summary.json` + Markdown), and `inferbench diff` with workload-mismatch warnings.
   - `#12` ([PR #15](https://github.com/jephoton/inferbench/pull/15)): `LlamaCppAdapter` (`--backend llama-cpp`) plugged into `inferbench` with zero changes to `harness/` or `telemetry/loop.py`, live-verified against `llama-server b13656` (`Qwen2.5-3B-Instruct-f16.gguf`) and diffed against vLLM.
   - `#13` ([PR #16](https://github.com/jephoton/inferbench/pull/16)): accepted ADR 0004 (`docs/decisions/0004-slo-knee-finder.md`), added `peak_waiting_requests` and `preemptions_delta` to `ConcurrencySummary`, exposed `run_warmup`/`run_concurrency_step` in `runner.py`, implemented galloping SLO search + causal bottleneck classifier (`src/inferbench/slo.py`) and `inferbench find-slo` CLI, and refreshed `docs/architecture.md` with `Mx-y` milestone-slice labels.
-- **M3 in progress ([Milestone #4](https://github.com/jephoton/inferbench/milestone/4)):**
+- **M3 complete ([Milestone #4](https://github.com/jephoton/inferbench/milestone/4)):**
   - `#17` ([PR #20](https://github.com/jephoton/inferbench/pull/20)): ran controlled AC-powered benchmark campaign on RTX 5000 Ada (6 runs exported cleanly to `benchmarks/` with `benchmarks/index.json` and automated validation test `tests/test_benchmarks_bundle.py`):
     - **vLLM 3B BF16 vs. `llama.cpp` 3B F16** (`C=1..16`, `16` req/step, `128` prompt words, `64` max tokens, `--no-cache-prompt`, `0` prefix-cache hits, `0` errors): vLLM reached `742.2 tok/s` (`289.5ms` TTFT p95, `19.9ms` ITL p95, `13,868 MiB` VRAM) vs. `llama.cpp` at `418.3 tok/s` (`781.9ms` TTFT p95, `29.5ms` ITL p95, `7,428 MiB` VRAM).
     - **vLLM 3B BF16 vs. 7B FP8** (identical workload): 7B FP8 reached `548.2 tok/s` (`474.8ms` TTFT p95, `26.3ms` ITL p95, `5.56%` KV) vs. 3B BF16 `742.2 tok/s` (`-26.1%` throughput for a 2.3x larger model).
     - **Live `find-slo` verification across 3 distinct bottleneck regimes:** vLLM 3B BF16 (`C* = 11`, `551.7 tok/s`, `prefill_queueing`), `llama.cpp` 3B F16 (`C* = 4`, `186.5 tok/s`, `decode_bandwidth` + `telemetry_limitations`), and vLLM 7B FP8 long-prompt (`--gpu-memory-utilization 0.70`, `900` prompt words, `C* = 22`, `C_fail = 23` at `92.62%` KV / `96.64%` at `C=24`, `kv_cache_saturation`).
-  - `#18` implemented and verified: built Vite + React + TypeScript + Chart.js static Interactive Explorer (`web/`, Vitest parity tests + production build passing), added `.github/workflows/pages.yml` (GitHub Pages deployment bundling repo-root `benchmarks/` without duplicating JSON), wrote `README.md` (with Syntax Hacks credits) and `docs/nebius-runbook.md` (remote Nebius runbook + extension handoff), and refreshed `docs/architecture.md`.
-- **Next step:** Review, merge, and verify live GitHub Pages deployment for `#18`, then complete [#19](https://github.com/jephoton/inferbench/issues/19) (`M3-3` post-build synthesis readthrough & interview readiness pass) to close Milestone M3.
+  - `#18` ([PR #21](https://github.com/jephoton/inferbench/pull/21)): built Theme C **Precision Quant Terminal** static Interactive Explorer (`web/`, Vite + React + TypeScript + Chart.js, lean 3-tab layout, untested `C*` gap reporting, shared cross-language `tests/fixtures/slo_parity_cases.json`, PR CI `.github/workflows/ci.yml`, GitHub Pages `.github/workflows/pages.yml`), wrote `README.md` and `docs/nebius-runbook.md`, refreshed `docs/architecture.md`, and verified live at https://jephoton.github.io/inferbench/ (HTTP 200, `0` console/network errors).
+  - `#19`: completed post-build synthesis readthrough (vLLM V1 chunked prefill, FlashAttention/CUDA graphs, DDIA Ch. 1 + coordinated omission, multi-GPU DP/TP/PP + KV FP8) and 2-minute interview readiness pass.
+- **Next step:** Submit to Syntax Hacks before **Jan 18, 2027 6:00 AM SGT**, then begin M4 Nebius AI Builder Hackathon extensions (`docs/nebius-runbook.md`, due Mar 11, 2027).
 
 ## Known risks and open questions
 
