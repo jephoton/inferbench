@@ -23,6 +23,11 @@ models/
 runs/
 *.log
 
+# Web frontend build & dependencies
+web/node_modules/
+web/dist/
+*.tsbuildinfo
+
 # OS / editor
 .DS_Store
 Thumbs.db

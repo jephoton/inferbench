@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "name": "error_spike_takes_top_priority_over_kv_and_latency",
+      "targets": {
+        "ttft_p95_ms": 500.0,
+        "itl_p95_ms": 50.0,
+        "max_error_rate": 0.0,
+        "decode_metric": "itl"
+      },
+      "kv_saturation_threshold": 0.85,
+      "baseline": {
+        "concurrency": 4,
+        "total_requests": 8,
+        "failed_requests": 0,
+        "ttft_p95_ms": 150.0,
+        "itl_p95_ms": 20.0,
+        "tpot_p95_ms": 19.0,
+        "peak_kv_cache_perc": 0.25,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      },
+      "failing": {
+        "concurrency": 8,
+        "total_requests": 16,
+        "failed_requests": 2,
+        "ttft_p95_ms": 900.0,
+        "itl_p95_ms": 80.0,
+        "tpot_p95_ms": 75.0,
+        "peak_kv_cache_perc": 0.94,
+        "peak_waiting_requests": 6.0,
+        "preemptions_delta": 3.0
+      },
+      "expected_bottleneck": "error_spike",
+      "expected_factors": [
+        "error_spike",
+        "kv_cache_saturation",
+        "prefill_queueing",
+        "decode_bandwidth"
+      ],
+      "expected_limitations_count": 0
+    },
+    {
+      "name": "kv_cache_saturation_via_high_fill_percentage",
+      "targets": {
+        "ttft_p95_ms": 500.0,
+        "itl_p95_ms": 50.0,
+        "max_error_rate": 0.0,
+        "decode_metric": "itl"
+      },
+      "kv_saturation_threshold": 0.85,
+      "baseline": {
+        "concurrency": 4,
+        "total_requests": 8,
+        "failed_requests": 0,
+        "ttft_p95_ms": 180.0,
+        "itl_p95_ms": 22.0,
+        "tpot_p95_ms": 21.0,
+        "peak_kv_cache_perc": 0.50,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      },
+      "failing": {
+        "concurrency": 8,
+        "total_requests": 16,
+        "failed_requests": 0,
+        "ttft_p95_ms": 620.0,
+        "itl_p95_ms": 70.0,
+        "tpot_p95_ms": 65.0,
+        "peak_kv_cache_perc": 0.88,
+        "peak_waiting_requests": 4.0,
+        "preemptions_delta": 0.0
+      },
+      "expected_bottleneck": "kv_cache_saturation",
+      "expected_factors": [
+        "kv_cache_saturation",
+        "prefill_queueing",
+        "decode_bandwidth"
+      ],
+      "expected_limitations_count": 0
+    },
+    {
+      "name": "kv_cache_saturation_via_preemptions_below_fill_threshold",
+      "targets": {
+        "ttft_p95_ms": 500.0,
+        "itl_p95_ms": 50.0,
+        "max_error_rate": 0.0,
+        "decode_metric": "itl"
+      },
+      "kv_saturation_threshold": 0.85,
+      "baseline": {
+        "concurrency": 4,
+        "total_requests": 8,
+        "failed_requests": 0,
+        "ttft_p95_ms": 180.0,
+        "itl_p95_ms": 22.0,
+        "tpot_p95_ms": 21.0,
+        "peak_kv_cache_perc": 0.50,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      },
+      "failing": {
+        "concurrency": 8,
+        "total_requests": 16,
+        "failed_requests": 0,
+        "ttft_p95_ms": 620.0,
+        "itl_p95_ms": 30.0,
+        "tpot_p95_ms": 28.0,
+        "peak_kv_cache_perc": 0.72,
+        "peak_waiting_requests": 2.0,
+        "preemptions_delta": 1.0
+      },
+      "expected_bottleneck": "kv_cache_saturation",
+      "expected_factors": [
+        "kv_cache_saturation",
+        "prefill_queueing"
+      ],
+      "expected_limitations_count": 0
+    },
+    {
+      "name": "prefill_queueing_with_healthy_kv_and_decode",
+      "targets": {
+        "ttft_p95_ms": 250.0,
+        "itl_p95_ms": 35.0,
+        "max_error_rate": 0.0,
+        "decode_metric": "itl"
+      },
+      "kv_saturation_threshold": 0.85,
+      "baseline": {
+        "concurrency": 8,
+        "total_requests": 16,
+        "failed_requests": 0,
+        "ttft_p95_ms": 180.0,
+        "itl_p95_ms": 19.0,
+        "tpot_p95_ms": 18.0,
+        "peak_kv_cache_perc": 0.02,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      },
+      "failing": {
+        "concurrency": 12,
+        "total_requests": 24,
+        "failed_requests": 0,
+        "ttft_p95_ms": 290.0,
+        "itl_p95_ms": 21.0,
+        "tpot_p95_ms": 20.0,
+        "peak_kv_cache_perc": 0.03,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      },
+      "expected_bottleneck": "prefill_queueing",
+      "expected_factors": [
+        "prefill_queueing"
+      ],
+      "expected_limitations_count": 0
+    },
+    {
+      "name": "decode_bandwidth_with_partial_llamacpp_telemetry",
+      "targets": {
+        "ttft_p95_ms": 250.0,
+        "itl_p95_ms": 35.0,
+        "max_error_rate": 0.0,
+        "decode_metric": "itl"
+      },
+      "kv_saturation_threshold": 0.85,
+      "baseline": {
+        "concurrency": 4,
+        "total_requests": 8,
+        "failed_requests": 0,
+        "ttft_p95_ms": 200.0,
+        "itl_p95_ms": 20.0,
+        "tpot_p95_ms": 19.0,
+        "peak_kv_cache_perc": null,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      },
+      "failing": {
+        "concurrency": 5,
+        "total_requests": 10,
+        "failed_requests": 0,
+        "ttft_p95_ms": 240.0,
+        "itl_p95_ms": 58.0,
+        "tpot_p95_ms": 48.0,
+        "peak_kv_cache_perc": null,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      },
+      "expected_bottleneck": "decode_bandwidth",
+      "expected_factors": [
+        "decode_bandwidth"
+      ],
+      "expected_limitations_count": 1
+    },
+    {
+      "name": "mixed_saturation_when_both_latency_slos_fail_without_kv_saturation",
+      "targets": {
+        "ttft_p95_ms": 500.0,
+        "itl_p95_ms": 50.0,
+        "max_error_rate": 0.0,
+        "decode_metric": "itl"
+      },
+      "kv_saturation_threshold": 0.85,
+      "baseline": {
+        "concurrency": 4,
+        "total_requests": 8,
+        "failed_requests": 0,
+        "ttft_p95_ms": 200.0,
+        "itl_p95_ms": 25.0,
+        "tpot_p95_ms": 24.0,
+        "peak_kv_cache_perc": 0.30,
+        "peak_waiting_requests": 0.0,
+        "preemptions_delta": 0.0
+      },
+      "failing": {
+        "concurrency": 8,
+        "total_requests": 16,
+        "failed_requests": 0,
+        "ttft_p95_ms": 620.0,
+        "itl_p95_ms": 72.0,
+        "tpot_p95_ms": 68.0,
+        "peak_kv_cache_perc": 0.45,
+        "peak_waiting_requests": 2.0,
+        "preemptions_delta": 0.0
+      },
+      "expected_bottleneck": "mixed_saturation",
+      "expected_factors": [
+        "prefill_queueing",
+        "decode_bandwidth"
+      ],
+      "expected_limitations_count": 0
+    },
+    {
+      "name": "tpot_decode_metric_triggers_decode_bandwidth_with_no_server_telemetry",
+      "targets": {
+        "ttft_p95_ms": 500.0,
+        "itl_p95_ms": 40.0,
+        "max_error_rate": 0.0,
+        "decode_metric": "tpot"
+      },
+      "kv_saturation_threshold": 0.85,
+      "baseline": null,
+      "failing": {
+        "concurrency": 1,
+        "total_requests": 8,
+        "failed_requests": 0,
+        "ttft_p95_ms": 120.0,
+        "itl_p95_ms": 30.0,
+        "tpot_p95_ms": 55.0,
+        "peak_kv_cache_perc": null,
+        "peak_waiting_requests": null,
+        "preemptions_delta": null
+      },
+      "expected_bottleneck": "decode_bandwidth",
+      "expected_factors": [
+        "decode_bandwidth"
+      ],
+      "expected_limitations_count": 3
+    }
+  ]
+}

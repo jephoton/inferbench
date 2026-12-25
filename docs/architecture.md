@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: Live architecture reflecting completed M0 (`M0-1`..`M0-2`), M1 (`M1-1`..`M1-3`), and M2 (`M2-1`..`M2-3`); planned M3 components are marked explicitly.
+> Status: Live architecture reflecting completed M0 (`M0-1`..`M0-2`), M1 (`M1-1`..`M1-3`), M2 (`M2-1`..`M2-3`), and M3 (`M3-1`..`M3-2`).
 
 ## Goal
 
@@ -27,8 +27,9 @@ flowchart LR
     R --> P["metrics.py & reporting.py (M1-3, M2-1)<br/>inferbench report (summary.json) & diff"]
     H --> K["slo.py (M2-3, ADR 0004)<br/>inferbench find-slo + bottleneck classifier"]
     P --> K
-    P --> E["Static Web Explorer (M3 planned)<br/>Option A Live Link + SLO sliders"]
-    K --> E
+    P --> B["benchmarks/ (M3-1)<br/>Controlled AC-powered JSON bundles"]
+    K --> B
+    B --> E["web/ Static Explorer (M3-2)<br/>React+Vite+Chart.js Live Link + SLO sliders"]
 ```
 
 ## Components and contracts
@@ -57,6 +58,10 @@ flowchart LR
 6. **Automated SLO knee finder and bottleneck classifier (`src/inferbench/slo.py`)** — *`M2-3` (#13), ADR 0004*
    - `inferbench find-slo` runs galloping search (exponential ramp `1, 2, 4, ...` + binary search) with dynamic per-probe sizing `N(C) = max(min_requests, waves * C)` and unique per-probe prefix tags (`c{C}-p{probe_idx}`) to locate maximum SLO-compliant concurrency `C*`.
    - Evaluates client-side TTFT p95, ITL/TPOT p95, and error rate across any backend, classifies `C_fail` via a priority-ordered causal rule tree (`error_spike` -> `kv_cache_saturation` -> `prefill_queueing` -> `decode_bandwidth` -> `mixed_saturation`), emits explicit evidence and `telemetry_limitations`, and writes atomic `slo_result.json` alongside `RunStore` artifacts and `summary.json`.
+
+7. **Exported benchmark bundles and static Interactive Explorer (`benchmarks/`, `web/`, `.github/workflows/pages.yml`)** — *`M3-1` (#17), `M3-2` (#18)*
+   - `benchmarks/index.json` catalogs clean, path-free `summary.json` and `slo_result.json` bundles validated by `tests/test_benchmarks_bundle.py`.
+   - `web/` (Vite + React + TypeScript + Chart.js) bundles repo-root `benchmarks/` at build time without duplicating JSON in git, re-evaluates SLO targets client-side in `web/src/lib/sloEval.ts` (parity-tested via Vitest against live M3-1 JSONs), renders Pareto, scaling, and diff views, and supports client-side JSON drag-and-drop.
 
 ## Concurrency sweep and SLO search sequence
 
