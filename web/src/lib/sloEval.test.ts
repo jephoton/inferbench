@@ -8,9 +8,19 @@ import {
   evaluateSeriesAgainstSlo,
   evaluateStep,
   extractPointsForEvaluation,
+  parseUploadedJson,
 } from "./sloEval";
 
 const BENCHMARKS_DIR = path.resolve(__dirname, "..", "..", "..", "benchmarks");
+const SHARED_FIXTURE = path.resolve(
+  __dirname,
+  "..",
+  "..",
+  "..",
+  "tests",
+  "fixtures",
+  "slo_parity_cases.json",
+);
 
 function loadJson<T>(relPath: string): T {
   const full = path.join(BENCHMARKS_DIR, relPath);
@@ -147,5 +157,68 @@ describe("sloEval parity with Python inferbench.slo (ADR 0004)", () => {
       { ...llama3b.manifest.workload, prompt_words: 900 },
     );
     expect(mismatched.warnings.some((w) => w.includes("prompt_words"))).toBe(true);
+  });
+
+  it("matches shared cross-language tests/fixtures/slo_parity_cases.json fixture", () => {
+    interface ParityCase {
+      name: string;
+      targets: {
+        ttft_p95_ms: number | null;
+        itl_p95_ms: number | null;
+        max_error_rate: number;
+        decode_metric: "itl" | "tpot";
+      };
+      kv_saturation_threshold: number;
+      baseline: Partial<ConcurrencySummary> | null;
+      failing: Partial<ConcurrencySummary>;
+      expected_bottleneck: string;
+      expected_factors: string[];
+      expected_limitations_count: number;
+    }
+    const fixture = JSON.parse(fs.readFileSync(SHARED_FIXTURE, "utf-8")) as {
+      cases: ParityCase[];
+    };
+    for (const c of fixture.cases) {
+      const baseEv = c.baseline ? evaluateStep(makeSummary(c.baseline), c.targets) : null;
+      const failEv = evaluateStep(makeSummary(c.failing), c.targets);
+      expect(failEv.passed, c.name).toBe(false);
+      const diag = classifyBottleneck(
+        failEv,
+        baseEv,
+        c.targets,
+        c.kv_saturation_threshold,
+      );
+      expect(diag.primary_bottleneck, c.name).toBe(c.expected_bottleneck);
+      expect(diag.contributing_factors, c.name).toEqual(c.expected_factors);
+      expect(diag.telemetry_limitations.length, c.name).toBe(c.expected_limitations_count);
+    }
+  });
+
+  it("reports untested concurrency gaps on sparse find-slo runs when sliders move", () => {
+    const slo = loadJson<SloSearchResult>("vllm-7b-fp8-slo-kv/slo_result.json");
+    const points = extractPointsForEvaluation(null, slo);
+
+    // At recorded SLOs (3000ms / 150ms), C*=22 and C_fail=23 are adjacent -> no gap
+    const exact = evaluateSeriesAgainstSlo(points, slo.targets, 0.85);
+    expect(exact.untestedGap).toBeNull();
+
+    // Tightening TTFT to 1500ms leaves C=9..15 untested between C=8 and C=16
+    const tightened = evaluateSeriesAgainstSlo(
+      points,
+      { ...slo.targets, ttft_p95_ms: 1500 },
+      0.85,
+    );
+    expect(tightened.maxPassing?.concurrency).toBe(8);
+    expect(tightened.firstFailing?.concurrency).toBe(16);
+    expect(tightened.untestedGap).toEqual([9, 15]);
+  });
+
+  it("validates schema_version when parsing uploaded JSON", () => {
+    expect(() =>
+      parseUploadedJson("bad.json", JSON.stringify({ schema_version: 2, summaries: [], manifest: {} })),
+    ).toThrow(/schema_version/i);
+    expect(() =>
+      parseUploadedJson("missing.json", JSON.stringify({ summaries: [], manifest: {} })),
+    ).toThrow(/schema_version/i);
   });
 });

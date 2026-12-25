@@ -455,3 +455,31 @@ async def test_cli_execute_find_slo_writes_run_store_and_slo_result_json(tmp_pat
     # write_slo_result_json stays idempotent
     p2 = write_slo_result_json(store.run_dir, slo_result)
     assert p2.read_text(encoding="utf-8") == raw_slo
+
+
+def test_shared_cross_language_slo_parity_fixture() -> None:
+    fixture = json.loads((FIXTURES / "slo_parity_cases.json").read_text(encoding="utf-8"))
+    for case in fixture["cases"]:
+        t = case["targets"]
+        targets = SloTargets(
+            ttft_p95_ms=t["ttft_p95_ms"],
+            itl_p95_ms=t["itl_p95_ms"],
+            max_error_rate=t["max_error_rate"],
+            decode_metric=t["decode_metric"],
+        )
+        base_ev = (
+            evaluate_step(_make_summary(**case["baseline"]), targets)
+            if case["baseline"] is not None
+            else None
+        )
+        fail_ev = evaluate_step(_make_summary(**case["failing"]), targets)
+        assert fail_ev.passed is False, case["name"]
+        diag = classify_bottleneck(
+            fail_ev,
+            base_ev,
+            targets=targets,
+            kv_saturation_threshold=case["kv_saturation_threshold"],
+        )
+        assert diag.primary_bottleneck == case["expected_bottleneck"], case["name"]
+        assert list(diag.contributing_factors) == case["expected_factors"], case["name"]
+        assert len(diag.telemetry_limitations) == case["expected_limitations_count"], case["name"]
