@@ -1,5 +1,7 @@
 # InferBench
 
+![InferBench — LLM Inference SLO Knee Finder & Bottleneck Classifier](docs/assets/inferbench-banner.jpg)
+
 Reproducible LLM inference serving and concurrency load-testing testbed with an automated SLO knee finder, causal bottleneck classifier, and static interactive explorer.
 
 - **Interactive Explorer (Live Link):** https://jephoton.github.io/inferbench/
