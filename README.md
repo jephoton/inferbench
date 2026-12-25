@@ -93,4 +93,3 @@ cd web && npm test && npm run build   # TypeScript SLO parity tests + production
 
 - **Inference engines & models:** [vLLM](https://github.com/vllm-project/vllm), [llama.cpp](https://github.com/ggml-org/llama.cpp), Qwen2.5-3B-Instruct (Alibaba Qwen Team), RedHatAI/Qwen2.5-7B-Instruct-FP8-dynamic, and bartowski/Qwen2.5-3B-Instruct-GGUF.
 - **Python & frontend libraries:** `httpx`, `pytest`, `pytest-asyncio`, `ruff`, `React`, `Vite`, `TypeScript`, `Vitest`, and `Chart.js`.
-- **AI-assisted development:** Designed, implemented, and reviewed interactively using AI coding assistants (Antigravity / Gemini and Claude) following an issue-based ADR and sprint-review workflow.
