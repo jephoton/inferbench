@@ -178,16 +178,12 @@ export function DiffView({ datasets }: DiffViewProps) {
   );
 
   return (
-    <div className="stack-lg">
+    <div className="stack-md">
       <section className="panel">
         <div className="panel-header">
           <div>
-            <div className="section-kicker">01 / SIDE-BY-SIDE DIFF (B MINUS A)</div>
+            <div className="section-kicker">SIDE-BY-SIDE DIFF (B MINUS A)</div>
             <h2>Cross-Engine &amp; Cross-Precision Comparison</h2>
-            <p className="muted">
-              Negative latency deltas = Run B faster; positive tok/s deltas = Run B higher
-              throughput.
-            </p>
           </div>
           <div className="pill-row">
             <button
